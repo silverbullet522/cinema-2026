@@ -1,15 +1,16 @@
+import {ticketBook,stock} from './tickets.mjs?v=4'
 import {recap} from './recap.mjs?v=3'
-import {summarize,formats,minutes,seal,unseal,importKey} from './model.mjs?v=3'
-import {desktop,deviceKey,latest,publish,openCloud,SyncError} from './sync.mjs?v=3'
+import {summarize,formats,minutes,seal,unseal} from './model.mjs?v=3'
+import {desktop,canEdit,latest,publish,openCloud,SyncError} from './sync.mjs?v=4'
 const $=q=>document.querySelector(q)
 const $$=q=>[...document.querySelectorAll(q)]
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const icons={
+ settings:'M10 2h4l.7 2.7 2.3 1.4 2.7-.7 2 3.5-2 2v2.4l2 2-2 3.5-2.7-.7-2.3 1.3L14 22h-4l-.7-2.6L7 18.1l-2.7.7-2-3.5 2-2v-2.4l-2-2 2-3.5 2.7.7 2.3-1.4zM15.3 12a3.3 3.3 0 1 1-6.6 0 3.3 3.3 0 0 1 6.6 0',
+ tune:'M3 7h4m4 0h10M3 17h10m4 0h4M9 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4m6 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4',
  globe:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20',
  arrow:'M4 12h16m-7-7 7 7-7 7',
  shuffle:'M3 5h2c6 0 7 14 13 14h3m-4-4 4 4-4 4M3 19h2c2 0 3-1 5-4m4-7c2-3 3-3 5-3h2m-4-4 4 4-4 4',
- lock:'M6 10h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM7 10V7a5 5 0 1 1 10 0v3m-5 5v2',
- open:'M6 10h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM7 10V7a5 5 0 0 1 10-1m-5 9v2',
  film:'M3 4h18v16H3zM7 4v16M17 4v16M3 9h4m10 0h4M3 15h4m10 0h4M7 12h10',
  grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  list:'M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12',
@@ -30,8 +31,9 @@ const icons={
 const ico=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]}"/></svg>`
 const mini=(act,icon,title,args='')=>`<button type="button" class="icon" data-do="${act}" title="${title}" aria-label="${title}" ${args}>${ico(icon)}</button>`
 const box=$('#dialog')
-const localName='cinelog-2026-personal-v1'
-let original,view,db,key,changed=false,page='wall',mode='grid',slide=0,timer,undo,working=false
+const localName='cinelog-2026-public-draft-v2'
+let original,view,db,changed=false,page='wall',mode='grid',slide=0,timer,undo,working=false
+let book=null,sealFilter='',filtersOpen=false
 let query='',format='',venue='',month='',order='',kind=''
 const langs=new URLSearchParams(location.search)
 let ja=langs.get('lang')==='ja'
@@ -49,7 +51,7 @@ function language(){
  $('#logo').setAttribute('aria-label',tr('映记首页','映記トップ'))
  $('nav').setAttribute('aria-label',tr('页面','メニュー'))
  $$('nav button').forEach((el,i)=>el.textContent=tr(['电影墙','年度回顾','观影票根'][i],['作品一覧','年間まとめ','鑑賞履歴'][i]))
- $('h1').innerHTML=tr('银幕上的','映画と私の')+' <em>2026<svg aria-hidden="true" viewBox="0 0 200 16"><path fill="currentColor" d="M1 15C30 4 145-6 197 6c4 2 2 3-2 3C133 3 72 6 1 15Z"/></svg></em>'
+ $('#hero h1').innerHTML=tr('银幕上的','映画と私の')+' <em>2026<svg aria-hidden="true" viewBox="0 0 200 16"><path fill="currentColor" d="M1 15C30 4 145-6 197 6c4 2 2 3-2 3C133 3 72 6 1 15Z"/></svg></em>'
  $('footer span').textContent=tr('映记','映記')+'  /  CINELOG  2026'
  $('#top').textContent=tr('回到顶部 ↑','トップへ ↑')
  $('#language').innerHTML=ico('globe',17)+tr('日本語','中文')
@@ -72,7 +74,8 @@ function hero(){
  $('#metrics').innerHTML=[[s.count,tr('场观影','回鑑賞')],[view.catalog.length,tr('部电影','作品')],[s.venues,tr('家影院','館')],[s.special,tr('场特殊放映','回特別上映')]].map(([num,t])=>`<div><b>${num}</b><span>${t}</span></div>`).join('')
  const f=film(covers[slide])
  const path=photo(slide)
- if($('#still').getAttribute('src')!==path){
+ if(!$('#still').hasAttribute('src'))$('#still').src=path
+ else if($('#still').getAttribute('src')!==path){
   const next=new Image()
   next.src=path;next.alt=''
   next.decode().then(()=>{
@@ -113,7 +116,7 @@ function shuffle(){
 }
 async function souvenir(){
  const name=tr('年度纪念海报','年間記念ポスター')
- modal(`<div class="giftContent"><div id="printPreview" aria-busy="true"><span class="printing">${ico('film',26)}${tr('正在冲印…','作成中…')}</span></div><section><div class="overline">CINELOG &nbsp; / &nbsp; 2026</div><h2 id="modalTitle">${name}</h2><p>${tr('把这一年在银幕前度过的时光，收藏在一张海报里。','スクリーンの前で過ごした一年を、一枚のポスターに。')}</p><div id="printTools"></div><small>${ico('lock',14)}${tr('只含片单和统计，不含私密场次','作品リストと統計のみ。鑑賞記録は非公開です。')}</small></section></div>`,'gift')
+ modal(`<div class="giftContent"><div id="printPreview" aria-busy="true"><span class="printing">${ico('film',26)}${tr('正在冲印…','作成中…')}</span></div><section><div class="overline">CINELOG &nbsp; / &nbsp; 2026</div><h2 id="modalTitle">${name}</h2><p>${tr('把这一年在银幕前度过的时光，收藏在一张海报里。','スクリーンの前で過ごした一年を、一枚のポスターに。')}</p><div id="printTools"></div><small>${ico('film',14)}${tr('仅含片单和统计，不含具体场次','作品リストと統計のみ。上映日時や座席は含まれません。')}</small></section></div>`,'gift')
  const preview=$('#printPreview')
  try{
   const {renderSouvenir}=await import('./souvenir.mjs?v=3')
@@ -217,15 +220,23 @@ function choice(name,label,list,val,icon=''){
  return `<label class="select">${icon?ico(icon,16):''}<select id="${name}" aria-label="${label}">${opts(list,val)}</select>${ico('down',14)}</label>`
 }
 function render(){
- hero()
+ const diary=page==='diary'
+ book=db?ticketBook(db.shows,{editor:connected(),ja,tr,film,title,titleHTML,poster,ico,mini,term,esc}):null
+ document.body.classList.toggle('collection',diary)
+ $('#hero').hidden=diary
+ $('#lobby').hidden=!diary
+ $('#lobby').innerHTML=diary?book.lobby(view.summary):''
+ $('#selection').hidden=true
+ $('#selection').innerHTML=''
+ if(!diary)hero()
  $$('nav button').forEach(b=>{
   if(b.dataset.page===page)b.setAttribute('aria-current','page')
   else b.removeAttribute('aria-current')
-  if(b.dataset.page==='diary')b.hidden=!db
+
  })
- $('#access').innerHTML=ico(db?'open':'lock',16)+(db?tr('已解锁','ロック解除済み'):tr('私密入口','ロック解除'))
+ $('#access').innerHTML=ico('settings',17)+(connected()?tr('同步设置','同期設定'):tr('管理','管理'))
  $('#access').setAttribute('aria-label',$('#access').textContent)
- $('#access').classList.toggle('active',!!db)
+ $('#access').classList.toggle('active',connected())
  banner()
  if(page==='year'){
   $('#toolbar').innerHTML=`<h2>${tr('年度回顾','一年を振り返る')}</h2>`
@@ -233,14 +244,16 @@ function render(){
   stats()
   return
  }
- const diary=page==='diary'
  const orders=diary?[['',tr('最新在前','新しい順')],['old',tr('最早在前','古い順')]]:[['',tr('默认排序','標準順')],['most',tr('观看次数','鑑賞回数順')],...(ja?[]:[['name','中文片名']]),['jname',tr('日文片名','作品名順')]]
- $('#toolbar').innerHTML=`<h2>${diary?tr('观影票根','鑑賞履歴'):tr('年度片单','作品一覧')} <small id="count"></small></h2>
- <div class="controls"><label class="search">${ico('find',17)}<input id="query" type="search" value="${esc(query)}" placeholder="${diary?tr('搜索片名、影院或座位','作品名・映画館・座席で検索'):tr('搜索中文或日文片名','作品名で検索')}" aria-label="${tr('搜索','検索')}"></label>
+ if(diary)collectionControls(orders)
+ else{
+  $('#filters').innerHTML=''
+ $('#toolbar').innerHTML=`<h2>${tr('年度片单','作品一覧')} <small id="count"></small></h2>
+ <div class="controls"><label class="search">${ico('find',17)}<input id="query" type="search" value="${esc(query)}" placeholder="${tr('搜索中文或日文片名','作品名で検索')}" aria-label="${tr('搜索','検索')}"></label>
  ${choice('format',tr('放映制式','上映形式'),[['',tr('全部制式','全形式')],'IMAX','4DX','ScreenX','Dolby','4K','特别场','其他制式',['regular','普通场']],format)}
  ${choice('order',tr('排序方式','並び順'),orders,order,'sort')}
- ${diary?`<button class="primary" data-do="add">${ico('plus')}${tr('新增场次','記録を追加')}</button>`:`<div class="switch">${mini('grid','grid',tr('海报视图','ポスター表示'),'aria-pressed="'+(mode==='grid')+'"')}${mini('list','list',tr('列表视图','リスト表示'),'aria-pressed="'+(mode==='list')+'"')}</div>`}</div>`
- $('#filters').innerHTML=diary?choice('venue',tr('影院','映画館'),[['',tr('全部影院','全映画館')],...new Set(db.shows.map(s=>s.venue))],venue)+choice('month',tr('月份','月'),[['',tr('全部月份','すべての月')],...Array.from({length:12},(_,i)=>[''+(i+1),(i+1)+' 月'])],month)+choice('kind',tr('观影人数','人数'),[['',tr('全部人数','人数指定なし')],['multi',tr('多人同行','複数人')],['solo',tr('单人观影','ひとり')]],kind):''
+ <div class="switch">${mini('grid','grid',tr('海报视图','ポスター表示'),'aria-pressed="'+(mode==='grid')+'"')}${mini('list','list',tr('列表视图','リスト表示'),'aria-pressed="'+(mode==='list')+'"')}</div></div>`
+ }
  $('#query').oninput=e=>{query=e.target.value;results()}
  for(const [name,set] of Object.entries({format:v=>format=v,order:v=>order=v,venue:v=>venue=v,month:v=>month=v,kind:v=>kind=v})){
   const el=$('#'+name)
@@ -258,7 +271,7 @@ function results(){
  const journal=page==='diary'
  let rows
  if(journal){
-  rows=db.shows.filter(s=>matches(film(s.film),s)&&(!venue||s.venue===venue)&&(!month||+s.date.slice(5,7)===+month)&&(!kind||(kind==='multi'?s.seats.length>1:s.seats.length===1))).sort(byDate)
+  rows=db.shows.filter(s=>book.applies(s,sealFilter)&&matches(film(s.film),s)&&(!venue||s.venue===venue)&&(!month||+s.date.slice(5,7)===+month)&&(!kind||(kind==='multi'?s.seats.length>1:s.seats.length===1))).sort(byDate)
   if(order==='old')rows.reverse()
  }else{
   rows=view.catalog.filter(f=>matches(f))
@@ -266,8 +279,9 @@ function results(){
   if(order==='name')rows.sort((a,b)=>a.zh.localeCompare(b.zh,'zh-CN'))
   if(order==='jname')rows.sort((a,b)=>a.ja.localeCompare(b.ja,'ja'))
  }
- $('#count').textContent=rows.length
- $('#results').innerHTML=!rows.length?`<div class="empty">${ico('find',30)}<h3>${tr(journal?'没有符合条件的场次':'没有符合条件的电影','該当する記録がありません')}</h3><button class="secondary" data-do="reset">${tr('清除筛选','絞り込みを解除')}</button></div>`:journal?journalHTML(rows):`<div class="films ${mode}">${rows.map(card).join('')}</div>`
+ if(journal)filterDescription(rows.length)
+ else $('#count').textContent=rows.length
+ $('#results').innerHTML=!rows.length?`<div class="empty">${ico('find',30)}<h3>${tr(journal?'没有符合条件的场次':'没有符合条件的电影','該当する記録がありません')}</h3><button class="secondary" data-do="reset">${tr('清除筛选','絞り込みを解除')}</button></div>`:journal?book.gallery(rows,sealFilter):`<div class="films ${mode}">${rows.map(card).join('')}</div>`
 }
 function card(f,i){
  const tags=f.formats.filter(t=>!['其他制式','特别场'].includes(t))
@@ -279,23 +293,64 @@ function card(f,i){
  <span class="info">${titleHTML(f)}</span>
  <span class="details">${badges(f.formats)}<b>${f.count}${tr(' 场','回')}</b>${ico('right')}</span></button>`
 }
-function ticket(s){
- return `<div class="ticket">
- <div class="when"><time>${esc(s.date.replaceAll('-','.'))}</time> <span>${esc(s.start)} – ${s.end?(s.end<=s.start?tr('次日 ','翌日 '):'')+esc(s.end):tr('未记录','終了時刻不明')}</span></div>
- <div class="where">${ico('pin',15)}<span lang="ja">${esc(s.venue)}</span></div>
- <div class="seats">${ico('ticket',16)} ${/^\d+$/.test(s.screen)?tr(esc(s.screen)+' 号厅','スクリーン '+esc(s.screen)):esc(s.screen)} <span>·</span> ${s.seats.map(esc).join(' / ')}
- ${s.seats.length>1?`<strong>${ico('people',15)} ${s.seats.length}${tr(' 人同行','人で鑑賞')}</strong>`:''}</div>
- <div class="chips">${badges(s.tags.length?s.tags:['普通场'])}${s.ticket?'<span class="tag">'+esc(s.ticket)+'</span>':''}</div>
- <div class="editbar">${mini('edit','edit',tr('修改场次','鑑賞記録を編集'),'data-id="'+s.id+'"')}${mini('delete','bin',tr('删除场次','鑑賞記録を削除'),'data-id="'+s.id+'"')}</div></div>`
+function collectionControls(orders){
+ const choices=choice('format',tr('放映制式','上映形式'),[['',tr('全部制式','全形式')],'IMAX','4DX','ScreenX','Dolby','4K','特别场','其他制式',['regular','普通场']],format)
+  +choice('venue',tr('影院','映画館'),[['',tr('全部影院','全映画館')],...new Set(db.shows.map(s=>s.venue))],venue)
+  +choice('month',tr('月份','月'),[['',tr('全部月份','すべての月')],...Array.from({length:12},(_,i)=>[''+(i+1),(i+1)+'月'])],month)
+  +choice('kind',tr('观影人数','人数'),[['',tr('全部人数','人数指定なし')],['multi',tr('多人同行','複数人')],['solo',tr('单人观影','ひとり')]],kind)
+  +choice('order',tr('排序方式','並び順'),orders,order,'sort')
+ $('#toolbar').innerHTML=`<div class="collection-controls">
+  <label class="search">${ico('find',17)}<input id="query" type="search" value="${esc(query)}" placeholder="${tr('搜索片名、影院或座位','作品名・映画館・座席で検索')}" aria-label="${tr('搜索','検索')}"></label>
+  <button data-do="toggle-filters" aria-controls="filters" aria-expanded="${filtersOpen}">${ico('tune',16)}${tr('筛选','絞り込み')}</button>
+  <div class="ticket-tools"><button class="${connected()?'secondary':'primary'}" data-do="pack">${ico('save',17)}${tr('整套纪念票','全作品セット')}</button>${connected()?`<button class="primary" data-do="add">${ico('plus',17)}${tr('新增场次','記録を追加')}</button>`:''}</div></div>`
+ $('#filters').innerHTML=choices
+ $('#filters').classList.toggle('exposed',filtersOpen)
 }
-function journalHTML(rows){
- let last=''
- return '<div class="journal">'+rows.map(s=>{
-  const f=film(s.film),m=s.date.slice(5,7)
-  const head=m!==last?`<h3>${+m} 月 <small> / 2026</small></h3>`:''
-  last=m
-  return head+`<article><button data-film="${f.id}">${poster(f,'loading="lazy"')}<span class="info">${titleHTML(f)}</span></button>${ticket(s)}</article>`
- }).join('')+'</div>'
+function filterDescription(n){
+ const chip=(key,value)=>`<button data-dismiss="${key}">${esc(value)}${ico('close',13)}</button>`
+ const parts=[]
+ if(sealFilter)parts.push(chip('stamp',book.find(sealFilter).name))
+ for(const name of ['format','venue','month','kind']){
+  const el=$('#'+name)
+  if(el.value)parts.push(chip(name,el.selectedOptions[0].textContent))
+ }
+ const el=$('#selection')
+ el.hidden=!parts.length&&!query
+ el.innerHTML=parts.join('')+`<span role="status">${tr('找到 '+n+' 场',n+'回の記録')}</span><button data-do="reset">${tr('清除筛选','リセット')}</button>`
+}
+async function keepsake(id){
+ const f=film(id)
+ if(!f)return
+ // The commemorative print is per film and omits the individual screening details.
+ const {paper,ink}=stock(f.id)
+ const movie={id:f.id,zh:f.zh,ja:f.ja,poster:f.poster,count:f.count,formats:[...f.formats]}
+ modal(`<div class="print-panel">
+  <div class="overline">CINELOG &nbsp; / &nbsp; 2026</div>
+  <h2 id="modalTitle">${tr('电影纪念票','記念チケット')}</h2>
+  <div class="exposure" aria-busy="true"><span role="status">${ico('ticket',28)}${tr('正在印制…','印刷中…')}</span></div>
+  <div class="print-bottom"><p>${ico('film',16)}${tr('纪念票不印具体时间、影院和座位。','日時・映画館・座席は印刷されません。')}</p><div class="receive"></div></div>
+ </div>`,'collectible')
+ const target=box.querySelector('.exposure')
+ const current=()=>box.open&&target.isConnected&&!!db
+ try{
+  const {renderMemento}=await import('./memento.mjs?v=4')
+  if(!current())return
+  const canvas=await renderMemento({film:movie,ja,paper,ink})
+  if(!current())return
+  const blob=await new Promise(done=>canvas.toBlob(done,'image/png'))
+  if(!blob)throw Error('PNG')
+  if(!current())return
+  const src=URL.createObjectURL(blob)
+  box.addEventListener('close',()=>URL.revokeObjectURL(src),{once:true})
+  target.innerHTML=`<img alt="${esc(title(f))} · ${tr('纪念票','記念券')}" src="${src}">`
+  target.setAttribute('aria-busy','false')
+  $('.receive').innerHTML=`<a class="primary" href="${src}" download="CineLog-2026-${esc(movie.id)}-${ja?'ja':'zh'}.png">${ico('save',17)}${tr('保存纪念票','チケットを保存')}</a><small>PNG · ${canvas.width} × ${canvas.height}</small>`
+ }catch{
+  if(current()){
+   target.setAttribute('aria-busy','false')
+   target.innerHTML=`<button class="secondary" data-do="keepsake" data-movie="${esc(id)}">${tr('生成失败，重新印制','作成できませんでした。再試行')}</button>`
+  }
+ }
 }
 function inspect(id){
  carousel=$$('#results [data-film]').map(b=>b.dataset.film)
@@ -307,10 +362,10 @@ function inspect(id){
 function details(id){
  const f=film(id)
  if(!f)return
- const shows=db?.shows.filter(s=>s.film===id).sort(byDate)
+ const shows=db.shows.filter(s=>s.film===id).sort(byDate)
  modal(`<div class="filmModal"><aside><button data-do="zoom" aria-label="${tr('缩放海报','ポスターの拡大・縮小')}">${poster(f)}</button></aside><section><div class="overline">2026 &nbsp; / &nbsp; ${f.count}${tr(' 场','回')}</div>
  <h2 id="modalTitle">${esc(title(f))}${!ja&&f.provisional?'<small>暂译</small>':''}</h2>${ja||!f.zh?'':'<p lang="ja">'+esc(f.ja)+'</p>'}
- ${db?shows.map(ticket).join(''):`<div class="chips">${badges(f.formats.length?f.formats:['普通场'])}</div><div class="gate">${ico('lock',17)}<span>${tr('解锁后可查看时间、影院和座位','ロックを解除すると日時・映画館・座席を確認できます')}</span><button data-do="unlock">${tr('解锁','解除')}</button></div>`}
+ ${shows.map(book.compact).join('')}
  <div class="browseFilm">${mini('back','left',tr('上一部','前の作品'))}<span>${two(rollIndex+1)} <i>/</i> ${two(carousel.length)}</span>${mini('forward','right',tr('下一部','次の作品'))}<button data-do="random">${ico('shuffle',16)}${tr('随机回看','ランダム')}</button></div>
  </section></div>`,'wide')
 }
@@ -318,53 +373,83 @@ function stats(){
  $('#results').innerHTML=recap({view:{catalog:view.catalog,summary:view.summary},ja,esc,poster,title})
 }
 function changePage(p,filter=''){
- page=p;query=order=month=venue=kind='';format=filter;render()
+ const url=new URL(location.href)
+ if(p==='wall')url.searchParams.delete('tab')
+ else url.searchParams.set('tab',p==='diary'?'tickets':'year')
+ history.replaceState(null,'',url)
+ page=p;filtersOpen=false;query=order=month=venue=kind=sealFilter='';format=filter;render()
 }
 
 
-function askKey(){
- modal(`<div class="dialogbody"><div class="medallion">${ico('lock',24)}</div><h2 id="modalTitle">${tr('解锁私密场次','鑑賞履歴のロックを解除')}</h2><p>${tr('打开保存在本地的私密入口，或在这里粘贴私密链接。解密在本机完成，刷新页面后自动锁定。','専用リンクを開くか、ここに貼り付けてください。この端末で復号し、ページを再読み込みするとロックされます。')}</p>
- <form id="keyform"><label>${tr('私密链接或密钥','専用リンクまたは鍵')}<input type="password" id="secret" placeholder="${tr('粘贴私密链接','リンクを貼り付ける')}" autocomplete="off" required></label><p role="alert" id="error"></p><button class="primary">${tr('解锁记录','ロック解除')}</button></form></div>`)
- $('#keyform').onsubmit=async e=>{
-  e.preventDefault()
-  try{await unlock($('#secret').value.trim().split('#key=').pop())}
-  catch{$('#error').textContent=tr('未能解锁，请检查链接是否完整。','リンクを確認して再度お試しください。')}
+async function printCollection(){
+ if(!view.catalog.length){toast(tr('片单还是空的','作品がありません'));return}
+ const catalog=view.catalog.map(({id,zh,ja,poster,count,formats})=>({id,zh,ja,poster,count,formats}))
+ modal(`<div class="dialogbody bundle">
+  <div class="overline">CINELOG &nbsp; / &nbsp; 2026</div>
+  <h2 id="modalTitle">${tr('全套电影纪念票','記念チケット全作品セット')}</h2>
+  <p>${tr('每部电影一张，保留日版海报、片名、观影次数与放映制式。','各作品のポスター、タイトル、鑑賞回数、上映形式を1枚ずつにまとめます。')}</p>
+  <div class="bundle-fan">${catalog.slice(0,3).map(f=>poster(f)).join('')}</div>
+  <progress max="${catalog.length}" value="0"></progress><p role="status"></p>
+  <div class="batch-link"><button class="secondary" data-do="close">${tr('取消','キャンセル')}</button></div>
+ </div>`,'bundle-box')
+ const pane=$('.bundle')
+ const signal=new AbortController()
+ box.addEventListener('close',()=>signal.abort(),{once:true})
+ const progress=(done,total)=>{
+  pane.querySelector('progress').value=done
+  pane.querySelector('[role=status]').textContent=tr('正在印制','印刷中')+'   '+done+' / '+total
+ }
+ try{
+  const {packTickets}=await import('./ticket-pack.mjs?v=4')
+  const zip=await packTickets({catalog,ja,progress,signal:signal.signal})
+  if(!box.open||!pane.isConnected)return
+  const src=URL.createObjectURL(zip)
+  box.addEventListener('close',()=>URL.revokeObjectURL(src),{once:true})
+  pane.querySelector('[role=status]').textContent=catalog.length+tr(' 张纪念票','枚')+'  ·  ZIP  ·  '+(zip.size/1048576).toFixed(1)+' MB'
+  $('.batch-link').innerHTML=`<a class="primary" download="CineLog-2026-Tickets-${ja?'ja':'zh'}.zip" href="${src}">${ico('save',18)}${tr('保存全套纪念票','全作品を保存')}</a>`
+ }catch{
+  if(pane.isConnected&&box.open&&!signal.signal.aborted){
+   pane.querySelector('[role=status]').textContent=tr('生成失败，请重试或逐张保存。','作成に失敗しました。再試行するか1枚ずつ保存してください。')
+   $('.batch-link').innerHTML=`<button class="primary" data-do="pack">${tr('重试','再試行')}</button>`
+  }
  }
 }
-const tokenName='cinelog-2026-device-token'
-let device,token='',state='ready',pending=null,remoteBusy=false,refreshAt=0,retryTimer,failures=0
+
+// Reading the collection is open to everyone. Editing uses only this device's
+// credentials. Drafts and the optional device credential never enter the archive.
+let token='',state='ready',pending=null,remoteBusy=false,refreshAt=0,retryTimer,failures=0,editorEpoch=0
 const connected=()=>desktop||!!token
 const strings={
- ready:['私密视图 · 日本时间','プライベート表示 · 日本時間'],
+ ready:['所有场次均已公开','鑑賞記録はすべて公開されています'],
  checking:['正在读取 GitHub','GitHub から取得中'],
  saving:['正在同步到 GitHub…','GitHub に保存中…'],
  ok:['已同步到 GitHub','GitHub と同期済み'],
- read:['已读取 GitHub · 可启用自动同步','GitHub から取得済み · 自動同期を設定できます'],
- pending:['已在本机加密保存 · 待同步','この端末に暗号化して保存済み · 同期待ち'],
+ read:['所有场次均可自由查看','すべての記録を閲覧できます'],
+ pending:['修改已保存在本机，等待同步','この端末に保存済み · 同期待ち'],
  offline:['网络暂不可用，稍后自动重试','接続できません。自動的に再試行します'],
  limit:['GitHub 请求受限，稍后重试','GitHub の利用制限中です。後で再試行します'],
  auth:['GitHub 未授权或无写入权限','GitHub の認証または書き込み権限をご確認ください'],
- invalid:['无法验证云端存档，已停止写入','サーバーのデータを確認できないため保存を停止しました'],
+ invalid:['云端存档无效，已暂停写入','サーバーのデータを確認できないため保存を停止しました'],
  conflict:['有冲突，已保留两边的记录','変更が競合しました。両方の記録を保持しています'],
- race:['云端有更新，正在重试','更新があったため再試行します'],
- stale:['另一个标签页有修改，请重新解锁','別のタブで変更されました。再度ロックを解除してください'],
- local:['无法读取此浏览器中的修改，已暂停同步','この端末の記録を読み込めないため同期を停止しました']
+ race:['云端有更新，正在重试','更新があったため、再試行します'],
+ stale:['另一个标签页有修改，请刷新页面','別のタブで変更されました。再読み込みしてください'],
+ local:['无法读取此浏览器中的修改，已暂停同步','端末の変更を読み込めないため同期を停止しました']
 }
-function statusText(){return tr(...strings[state])}
+const statusText=()=>tr(...strings[state])
 function banner(){
  const el=$('#banner')
- el.hidden=!db
- if(!db){el.innerHTML='';return}
+ el.hidden=!connected()
+ if(el.hidden){el.innerHTML='';return}
  const problem=['stale','local','conflict','auth','invalid','offline','limit'].includes(state)
  el.classList.toggle('success',state==='ok')
  el.classList.toggle('warning',problem)
- const action=state==='conflict'?tr('处理冲突','競合を解決'):connected()?tr('同步设置','同期設定'):tr('开启自动同步','自動同期を設定')
- el.innerHTML=`<span role="status">${ico('open',15)}${esc(statusText())}${changed&&problem?tr(' · 修改未上传',' · 未送信'):''}</span>
- <div><button data-do="manage">${action}</button><button data-do="refresh" ${remoteBusy?'disabled':''}>${ico('repeat',15)}${tr('刷新','更新')}</button><button data-do="lock">${tr('锁定','ロック')}</button></div>`
+ const action=state==='conflict'?tr('处理冲突','競合を解決'):tr('同步设置','同期設定')
+ el.innerHTML=`<span role="status">${ico('repeat',15)}${esc(statusText())}${changed&&problem?tr(' · 修改未上传',' · 未送信'):''}</span>
+ <div><button data-do="manage">${action}</button><button data-do="refresh" ${remoteBusy?'disabled':''}>${tr('刷新','更新')}</button></div>`
 }
 function showState(s){state=s;banner()}
 function draftNow(){return JSON.parse(localStorage.getItem(localName))}
-function currentDraft(){return (draftNow()?.iv||null)===(pending?.iv||null)}
+function currentDraft(){return (draftNow()?.id||null)===(pending?.id||null)}
 function updateView(records){
  db=records;view=summarize(db)
  if(venue&&!db.shows.some(s=>s.venue===venue))venue=''
@@ -373,139 +458,126 @@ function updateView(records){
 function retry(e){
  const reason=e instanceof SyncError?e.message:'offline'
  showState(reason)
- if(['race','offline','limit'].includes(reason)){
+ if(connected()&&['race','offline','limit'].includes(reason)){
   clearTimeout(retryTimer)
   retryTimer=setTimeout(()=>synchronize(),reason==='limit'?120000:Math.min(120000,4000*2**failures++))
  }
 }
 async function synchronize(){
- if(!db||remoteBusy||working||state==='local'||state==='stale')return
+ if(!db||remoteBusy||working||['local','stale','conflict'].includes(state))return
  if(box.open){clearTimeout(retryTimer);retryTimer=setTimeout(synchronize,10000);return}
- const k=key
+ const epoch=editorEpoch
  clearTimeout(retryTimer)
  remoteBusy=true
  const saving=changed&&connected()
  showState(saving?'saving':'checking')
  try{
-  if(!currentDraft())throw new SyncError('stale')
+  if(connected()&&!currentDraft())throw new SyncError('stale')
   if(saving){
-   const saved=pending
-   const {archive,records}=await publish({token,key:k,draft:saved,onCurrent:()=>key===k&&currentDraft()})
-   if(k!==key)return
+   const {archive,records}=await publish({token,draft:pending,onCurrent:()=>editorEpoch===epoch&&currentDraft()})
+   if(editorEpoch!==epoch)return
    if(!currentDraft())throw new SyncError('stale')
    if(JSON.stringify(records)!==JSON.stringify(db))undo=null
    original=archive;localStorage.removeItem(localName)
    pending=null;changed=false
-   updateView(records)
-   showState('ok')
+   updateView(records);showState('ok')
   }else{
    const {data}=await latest(token)
-   const content=await openCloud(data,k)
-   if(k!==key)return
-   if(!currentDraft())throw new SyncError('stale')
-   if(!changed&&original.vault.iv!==data.vault.iv){
+   if(epoch!==editorEpoch)return
+   if(connected()&&!currentDraft())throw new SyncError('stale')
+   if(!changed&&JSON.stringify(original)!==JSON.stringify(data)){
     if(box.open){showState('ready');return}
-    original=data;undo=null;updateView(content)
+    original=data;undo=null;updateView(openCloud(data))
    }
-   showState(changed?'pending':connected()?'ok':'read')
+   showState(connected()?'ok':'read')
   }
   failures=0;refreshAt=Date.now()
- }catch(e){if(k===key)retry(e)}
- finally{if(k===key){remoteBusy=false;banner()}}
+ }catch(e){if(epoch===editorEpoch)retry(e)}
+ finally{if(epoch===editorEpoch){remoteBusy=false;banner()}}
 }
 function autoRefresh(){
  if(!db||box.open||document.hidden||remoteBusy||working||['conflict','invalid','auth','stale','local'].includes(state))return
- if(changed&&!connected())return
- if(Date.now()-refreshAt>(connected()?30000:120000))synchronize()
+ if(Date.now()-refreshAt>(connected()?30000:180000))synchronize()
 }
 window.addEventListener('online',autoRefresh)
 document.addEventListener('visibilitychange',autoRefresh)
-setInterval(autoRefresh,30000)
+setInterval(()=>{if(connected())autoRefresh()},30000)
 window.addEventListener('storage',e=>{
- if(!db)return
+ if(!db||!connected())return
  if(e.key===localName){
-  if(!currentDraft())showState('stale')
-  else if(!e.newValue&&!pending){
-   refreshAt=0
-   showState('ready')
-   if(!box.open)synchronize()
-  }
+  if(!e.newValue&&!pending){refreshAt=0;showState('ready');if(!box.open)synchronize()}
+  else if(!currentDraft())showState('stale')
  }
- if(e.key===tokenName&&!e.newValue){token='';showState(changed?'pending':'read')}
+ if(e.key===logoutFlag&&!desktop)signOut()
 })
-async function unlock(raw){
- const k=await importKey(raw)
- let content=await unseal(original.vault,k)
- device=await deviceKey(raw)
- let warning=''
- state='ready';pending=null;changed=false;token=''
+const logoutFlag='cinelog-2026-disconnect'
+async function deviceCredential(value){
+ const vault=await new Promise((ok,fail)=>{
+  const req=indexedDB.open('cinelog-2026-editor',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('device')
+  req.onsuccess=()=>ok(req.result)
+  req.onerror=()=>fail(req.error)
+ })
  try{
-  const local=draftNow()
-  if(local&&local.box!==original.vault.box){
-   content=await unseal(local,k)
-   pending=local;changed=true
-   if(!local.base&&local.parent===original.vault.iv)pending.base=original.vault
-   else if(!local.base){
-    try{
-     const old=await latest('',true)
-     if(old.data.vault.iv===local.parent)pending.base=old.data.vault
-    }catch{} // Without a verified common base, the conflict dialog protects both versions.
-   }
-  }else if(local)localStorage.removeItem(localName)
+  const op=async(mode,fn)=>new Promise((ok,fail)=>{
+   const tx=vault.transaction('device',mode)
+   const result=fn(tx.objectStore('device'))
+   tx.oncomplete=()=>ok(result.result)
+   tx.onabort=()=>fail(tx.error)
+  })
+  if(value===null)return await op('readwrite',s=>s.delete('editor'))
+  if(value){
+   const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+   const box=await seal(value,key)
+   return await op('readwrite',s=>s.put({key,box},'editor'))
+  }
+  const saved=await op('readonly',s=>s.get('editor'))
+  return saved?await unseal(saved.box,saved.key):''
+ }finally{vault.close()}
+}
+function signOut(){
+ editorEpoch++;clearTimeout(retryTimer);remoteBusy=false
+ token='';pending=null;changed=false;undo=null
+ box.close();box.innerHTML='';$('#toast').hidden=true
+ state='read';updateView(openCloud(original))
+}
+function resumeDraft(){
+ try{
+  const draft=draftNow()
+  if(!draft)return
+  if(!draft.id)throw Error()
+  for(const data of [draft.base,draft.records])openCloud({version:2,...data})
+  pending=draft;changed=true;db=draft.records
  }catch{state='local'}
- try{
-  const stored=localStorage.getItem(tokenName)
-  if(!desktop&&stored)token=await unseal(JSON.parse(stored),device)
- }catch{warning=tr('请在同步设置中重新授权','同期設定から再認証してください')}
- key=k;db=content;view=summarize(db)
- box.close();box.innerHTML=''
- changePage('diary')
- if(warning)toast(warning)
- synchronize()
 }
-function lock(){
- clearTimeout(retryTimer)
- db=key=device=undo=pending=null;changed=false;token='';view=original;remoteBusy=false
- box.close();box.innerHTML='';$('#banner').innerHTML='';$('#toast').hidden=true
- changePage('wall');toast(tr('已锁定私密记录','ロックしました'))
-}
-box.addEventListener('close',()=>{
- if(db&&!working&&!remoteBusy&&!box.open&&state==='ready')autoRefresh()
-})
+box.addEventListener('close',()=>{if(db&&!working&&!remoteBusy&&!box.open&&state==='ready')autoRefresh()})
 async function commit(next,msg,saveUndo=true){
- if(working||!key||!next)return
+ if(working||!connected()||!next)return
  if(remoteBusy){alert(tr('正在同步，请稍后再保存。','同期中です。少し待ってから保存してください。'));return}
- if(['local','stale'].includes(state)||!currentDraft()){alert(tr('请重新解锁，以免覆盖另一个标签页的修改。','再度ロックを解除してから保存してください。'));return}
+ if(['local','stale','conflict'].includes(state)||!currentDraft()){alert(tr('请检查同步设置，以免覆盖其他更改。','ほかの変更を上書きしないように同期設定を確認してください。'));return}
  working=true
  try{
-  const k=key,enc=await seal(next,k)
-  if(key!==k)return
-  if(!currentDraft())throw new SyncError('stale')
-  const draft={...enc,parent:pending?.parent||original.vault.iv,base:pending?.base||original.vault}
+  const draft={id:crypto.randomUUID(),records:openCloud({version:2,...next}),base:pending?.base||openCloud(original)}
   localStorage.setItem(localName,JSON.stringify(draft))
   pending=draft;undo=saveUndo?db:null;changed=true
-  box.close();box.innerHTML='';state='pending'
-  updateView(next)
-  toast(msg,saveUndo)
- }catch(e){
-  alert(e instanceof SyncError?tr(...strings.stale):tr('无法保存，请检查本地存储。','端末に保存できません。ブラウザの設定をご確認ください。'))
-  return
+  box.close();box.innerHTML='';state='pending';updateView(next);toast(msg,saveUndo)
+ }catch{
+  alert(tr('未保存，请检查场次内容及本机存储。','保存できませんでした。記録と端末の容量をご確認ください。'));return
  }finally{working=false}
- if(connected())synchronize()
- else manage()
+ synchronize()
 }
 const issueToken='https://github.com/settings/personal-access-tokens/new?name=CineLog-2026&target_name=silverbullet522&contents=write&expires_in=90'
 function manage(){
- const stored=localStorage.getItem(tokenName)
+ const stored=!!token
  const saved=changed
  const busy=remoteBusy||working
- const modeLabel=desktop?tr('已使用这台电脑的 Git 登录','このパソコンの Git で認証'):connected()?tr('此浏览器已连接','このブラウザは接続済み'):tr('在此浏览器开启自动同步','このブラウザで自動同期を設定')
+ const modeLabel=desktop?tr('已使用这台电脑的 Git 登录','このパソコンの Git で認証'):connected()?tr('此浏览器已连接','このブラウザは接続済み'):tr('管理观影记录','鑑賞記録の管理')
  const connect=`<form id="connect">
  <p>${tr('只需在编辑设备上授权。查看记录无需令牌。','編集する端末でのみ認証が必要です。閲覧にはトークンは不要です。')}</p>
  <a href="${issueToken}" target="_blank" rel="noopener noreferrer">${tr('在 GitHub 创建细粒度令牌 ↗','GitHub で Fine-grained token を作成 ↗')}</a>
  <p>${tr('选择 Only select repositories，仅勾选 cinema-2026。将 Contents 设为 Read and write。无需其他权限。','Only select repositories で cinema-2026 のみを選び、Contents を Read and write に設定してください。')}</p>
  <label>${tr('GitHub 令牌','GitHub トークン')}<input type="password" name="pat" placeholder="github_pat_…" autocomplete="off" required></label>
- <label class="check"><input type="checkbox" name="remember" checked>${tr('在此浏览器加密记住令牌','このブラウザに暗号化して保存')}</label>
+ <label class="check"><input type="checkbox" name="remember">${tr('在此浏览器加密记住令牌','このブラウザに暗号化して保存')}</label>
  <button class="primary" ${busy?'disabled':''}>${tr('连接并自动同步','接続して自動同期')}</button></form>`
  modal(`<div class="dialogbody"><h2 id="modalTitle">${tr('同步与备份','同期とバックアップ')}</h2>
  <h3>${modeLabel}</h3><p class="syncmessage">${esc(statusText())}</p>
@@ -515,64 +587,65 @@ function manage(){
  ${!desktop&&(stored||token)?`<button id="disconnect" class="secondary">${tr('在此浏览器断开','接続を解除')}</button>`:''}
  ${connected()&&!busy&&state!=='conflict'?`<button id="again" class="primary">${tr('立即同步','今すぐ同期')}</button>`:''}
  <p id="error" role="alert"></p>
- <p>${tr('保存、删除和撤销会自动更新公开片单与统计。场次详情在本机加密后上传。令牌只用于向 GitHub 认证，过期后请重新连接。','保存・削除・元に戻す操作は公開リストと統計に反映されます。鑑賞記録は端末で暗号化して送信します。トークンは GitHub 認証専用です。期限切れの際は再接続してください。')}</p>
- <details><summary>${tr('加密备份与恢复','暗号化バックアップと復元')}</summary>
- <button class="secondary" id="download">${ico('save')}${tr('导出加密备份','バックアップを保存')}</button>
+ <p>${tr('所有观影详情公开显示，保存、删除与撤销会自动同步到 GitHub。','鑑賞記録はすべて公開されます。保存・削除・元に戻す操作は GitHub に自動で同期されます。')}</p>
+ ${connected()?`<details><summary>${tr('备份与恢复','バックアップと復元')}</summary>
+ <button class="secondary" id="download">${ico('save')}${tr('导出备份','バックアップを保存')}</button>
  <label>${tr('从 archive.json 恢复','archive.json から復元')}<input id="restore" type="file" accept=".json"></label>
  ${saved?`<button id="revert" class="secondary">${tr('放弃未同步修改','未送信の変更を破棄')}</button>`:''}
- </details></div>`)
+ </details>`:''}</div>`)
  const error=txt=>{if($('#error'))$('#error').textContent=txt}
  if($('#connect'))$('#connect').onsubmit=async e=>{
   e.preventDefault()
   if(remoteBusy||working)return
-  const form=e.target,k=key,pat=form.elements.pat.value.trim()
+  const form=e.target,epoch=editorEpoch,pat=form.elements.pat.value.trim()
   if(!/^github_pat_[a-zA-Z0-9_]+$/.test(pat)){error(tr('请使用细粒度令牌。','Fine-grained token を使用してください。'));return}
   form.querySelector('button').disabled=true
   try{
-   const {data}=await latest(pat)
-   await openCloud(data,k)
-   const secret=form.elements.remember.checked?await seal(pat,device):null
-   if(k!==key||!box.open||!form.isConnected)return
-   if(secret)localStorage.setItem(tokenName,JSON.stringify(secret))
-   else localStorage.removeItem(tokenName)
-   token=pat;form.reset();box.close();box.innerHTML=''
-   await synchronize()
+   if(!await canEdit(pat))throw Error('Permission')
+   await latest(pat)
+   if(epoch!==editorEpoch||!box.open||!form.isConnected)return
+   if(form.elements.remember.checked)await deviceCredential(pat)
+   else await deviceCredential(null).catch(()=>{})
+   editorEpoch++;remoteBusy=false;token=pat;form.reset();box.close();box.innerHTML=''
+   resumeDraft();updateView(db);await synchronize()
   }catch{error(tr('连接失败，请检查令牌、仓库权限和网络。','接続できません。トークン、権限、ネットワークをご確認ください。'))}
   finally{form.querySelector('button').disabled=false}
  }
- if($('#disconnect'))$('#disconnect').onclick=()=>{
-  token='';localStorage.removeItem(tokenName);clearTimeout(retryTimer)
-  box.close();showState(changed?'pending':'read')
+ if($('#disconnect'))$('#disconnect').onclick=async()=>{
+  if(remoteBusy||working)return
+  try{await deviceCredential(null)}catch{}
+  signOut()
+  try{localStorage.setItem(logoutFlag,String(Date.now()))}catch{}
  }
+ if(!connected())return
  if($('#again'))$('#again').onclick=()=>{box.close();synchronize()}
  $('#download').onclick=async()=>{
-  const vault=await seal(db,key)
-  const file=new Blob([JSON.stringify({version:1,...summarize(db),vault},null,1)],{type:'application/json'})
+  const file=new Blob([JSON.stringify({version:2,...db},null,1)],{type:'application/json'})
   const a=document.createElement('a')
   a.href=URL.createObjectURL(file);a.download='archive.json';a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),1000)
  }
  $('#restore').onchange=async e=>{
   try{
-   const data=await unseal(JSON.parse(await e.target.files[0].text()).vault,key)
+   const data=openCloud(JSON.parse(await e.target.files[0].text()))
    if(confirm(tr('要用此备份替换记录并同步吗？','バックアップから全記録を復元して同期しますか？')))await commit(data,tr('已恢复存档','復元しました'))
-  }catch{error(tr('无法解密，请检查文件和私密链接。','復号できません。ファイルとリンクをご確認ください。'))}
+  }catch{error(tr('请使用新版公开存档文件。','公開形式のバックアップを選択してください。'))}
  }
  async function resolve(keep){
   if(remoteBusy||working||!pending||!currentDraft())return
   if(!confirm(keep?tr('将用本机全部记录替换云端版本，其他设备的更改可能丢失。确定吗？','端末の全記録で上書きします。他の端末の変更が失われる可能性があります。続けますか？'):tr('放弃本机未上传的修改并读取云端版本？','未送信の変更を破棄し、クラウド版を読み込みますか？')))return
-  const k=key
+  const epoch=editorEpoch
   try{
    const {data}=await latest(token)
-   const records=await openCloud(data,k)
-   if(k!==key||!currentDraft()||!box.open)return
+   const records=openCloud(data)
+   if(epoch!==editorEpoch||!currentDraft()||!box.open)return
    if(keep){
-    const draft={...pending,base:data.vault,parent:data.vault.iv}
+    const draft={...pending,id:crypto.randomUUID(),base:records}
     localStorage.setItem(localName,JSON.stringify(draft));pending=draft
    }else{
     localStorage.removeItem(localName);changed=false;pending=undo=null
    }
-   original=data;box.close()
+   original=data;box.close();state='ready'
    if(keep)await synchronize()
    else{updateView(records);showState(connected()?'ok':'read')}
   }catch{error(tr('无法读取最新存档，请稍后重试。','最新データを取得できません。もう一度お試しください。'))}
@@ -649,7 +722,7 @@ function del(id){
 }
 $('#logo').onclick=()=>{changePage('wall');window.scrollTo(0,0)}
 $('#top').onclick=()=>window.scrollTo({top:0,behavior:'smooth'})
-$('#access').onclick=()=>db?manage():askKey()
+$('#access').onclick=()=>{if(db)manage()}
 box.onclick=e=>{if(e.target===box){const r=box.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)box.close()}}
 document.addEventListener('click',e=>{
  const b=e.target.closest('button')
@@ -669,11 +742,30 @@ document.addEventListener('click',e=>{
  if(['grid','list'].includes(a)){mode=a;render()}
  if(a==='reset')changePage(page)
  if(a==='close')box.close()
- if(a==='unlock')askKey()
+ if(a==='pack')printCollection()
  if(!db)return
- if(a==='lock')lock()
+ if(a==='stamps')modal(book.album(d.seal||sealFilter),'album')
+ if(a==='keepsake')keepsake(d.movie)
+ if(a==='seal-filter'){
+  box.close()
+  sealFilter=d.seal;query=order=venue=month=kind=format='';filtersOpen=false
+  render()
+  $('#sift').scrollIntoView({block:'start'})
+ }
+ if(a==='toggle-filters'){
+  filtersOpen=!filtersOpen
+  b.setAttribute('aria-expanded',String(filtersOpen))
+  $('#filters').classList.toggle('exposed',filtersOpen)
+ }
+ if(d.dismiss==='stamp'){sealFilter='';results()}
+ else if(d.dismiss){
+  const select=$('#'+d.dismiss)
+  select.value='';select.onchange({target:select})
+ }
+
  if(a==='manage')manage()
  if(a==='refresh')synchronize()
+ if(!connected())return
  if(remoteBusy&&['edit','add','delete','undo'].includes(a)){toast(tr('同步中，请稍候','同期が完了するまでお待ちください'));return}
  if(a==='edit'||a==='add')edit(d.id)
  if(a==='delete')del(d.id)
@@ -685,26 +777,42 @@ box.addEventListener('keydown',e=>{
 })
 async function start(){
  language()
- let secret=new URLSearchParams(location.hash.slice(1)).get('key')
  if(location.hash)history.replaceState(null,'',location.pathname+location.search)
+ const tab=langs.get('tab')
+ const dest=tab==='tickets'?'diary':tab==='year'?'year':'wall'
+ if(dest==='diary'){
+  document.body.classList.add('collection')
+  $('#lobby').hidden=false
+  $('#lobby').innerHTML='<div class="wrap lobby-title"><div class="kicker"><i></i>TICKET COLLECTION</div><h1>'+tr('观影票根','鑑賞記録')+' <em>2026</em></h1></div>'
+ }else{
+  $('#still').src=photo(0)
+  $('#hero').hidden=false
+ }
  try{
-  const res=await fetch('./archive.json',{cache:'no-cache'})
-  if(!res.ok)throw Error()
-  original=await res.json()
-  view=original
-  changePage('wall')
+  try{
+   const res=await fetch('./archive.json?v=4',{cache:'no-cache'})
+   if(!res.ok)throw Error()
+   original=await res.json();db=openCloud(original)
+  }catch{
+   const {data}=await latest()
+   original=data;db=openCloud(data)
+  }
+  if(desktop)resumeDraft()
+  view=summarize(db)
+  changePage(dest)
  }catch{
   $('#results').innerHTML=ja?'<p>読み込めませんでした。<a href="./">再読み込み</a></p>':'<p>片单加载失败。请检查网络，<a href="./">重新载入</a>。</p>'
   return
  }
- if(secret){
-  try{await unlock(secret)}catch{askKey();$('#error').textContent=tr('未能解锁，请检查私密链接或浏览器环境。','専用リンクまたはブラウザの設定をご確認ください。')}
-  secret=null
- }else{
+ if(!desktop){
+  const epoch=editorEpoch
   try{
-   const {data}=await latest()
-   if(!db&&!box.open&&data.vault.iv!==original.vault.iv){view=original=data;render()}
-  }catch{} // The Pages copy is still readable when GitHub API is unavailable.
+   const saved=await deviceCredential()
+   if(saved&&epoch===editorEpoch&&!box.open&&!token){
+    token=saved;resumeDraft();updateView(db)
+   }
+  }catch{}
  }
+ if(!box.open)synchronize()
 }
 start()

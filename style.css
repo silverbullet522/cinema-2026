@@ -19,7 +19,7 @@ button svg,button img,svg,img{display:block;flex:none}
 h1,h2,h3,p{margin:0}
 .wrap{width:min(89%,1640px);margin-inline:auto}
 header{position:absolute;inset:0 0 auto;z-index:3;background:linear-gradient(#020813db,#050e207a 48%,transparent)}
-.nav,nav,#logo,.tools,.tools button,.metrics,.metrics>div,#gifts,#gifts button,#orbit,.rail,#caption button,.icon,.primary,.secondary,.danger,.actions,.controls,.search,.switch,.select,.details,.when,.seats,.where,.seats strong,.chips,.editbar,.tag,#banner,#banner div,#banner span,#banner button,.browseFilm,.browseFilm button{display:flex;align-items:center}
+.nav,nav,#logo,.tools,.tools button,.metrics,.metrics>div,#gifts,#gifts button,#orbit,.rail,#caption button,.icon,.primary,.secondary,.danger,.actions,.controls,.search,.switch,.select,.details,.chips,.tag,#banner,#banner div,#banner span,#banner button,.browseFilm,.browseFilm button{display:flex;align-items:center}
 .nav{position:relative;height:var(--nav);justify-content:space-between}
 #logo{gap:9px}
 #logo img{width:40px;height:auto}
@@ -127,7 +127,7 @@ img.failed{object-fit:contain;padding:28%;opacity:.55}
 @media(hover:hover){
  .card:hover .poster{box-shadow:0 13px 22px #0007;transform:translateY(-5px)}
  .card:hover .poster img{transform:scale(1.035)}
- .card:hover,.journal article>button:hover{color:var(--gold)}
+ .card:hover{color:var(--gold)}
  .card:hover .inspect{opacity:1;transform:none}
 }
 .list .card{width:100%;flex-direction:row;align-items:center;padding:15px 0;gap:22px;border-top:1px solid var(--line)}
@@ -153,27 +153,7 @@ footer button:hover{color:var(--gold)}
 .secondary:hover{background:#fff2}
 .danger{background:#ad3746;color:#fff}
 .danger:hover{background:#c9394c}
-.journal h3{font-size:22px;margin:30px 0 15px}
-.journal small,.filmModal small{color:var(--muted);font-size:13px}
-.journal article{display:grid;grid-template-columns:40% minmax(0,1fr);border:1px solid var(--line);border-radius:14px;background:linear-gradient(115deg,#1e222c,#15171d);margin-bottom:15px}
-.journal article>button{display:flex;align-items:center;text-align:left;gap:20px;padding:19px}
-.journal article img{flex:none;width:85px;border-radius:6px}
-.ticket{position:relative;font-size:14px;color:#dadbe3;overflow-wrap:anywhere}
-.journal .ticket{padding:22px 6%;border-left:1px dashed #ffe2a838;align-content:center}
-.journal .ticket:after,.journal .ticket:before{content:'';position:absolute;top:-1px;left:-10px;width:19px;height:10px;background:var(--bg);border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px}
-.journal .ticket:after{top:auto;bottom:-1px;transform:rotate(180deg)}
-.when,.where,.seats,.chips{gap:8px}
-.when{font-size:16px;flex-wrap:wrap;color:var(--paper);padding-right:74px}
-.when time{font-weight:700;color:var(--gold);letter-spacing:.025em}
-.where,.seats{margin-top:7px}
-.where svg,.seats svg,.seats span{color:#a6adbe}
-.seats,.chips{flex-wrap:wrap}
-.seats strong{gap:5px;font-weight:500;color:var(--gold)}
-.seats strong svg{color:currentColor}
-.chips{margin-top:13px}
-.editbar{position:absolute;right:15px;top:15px;color:var(--muted)}
-.editbar button:hover{color:var(--gold)}
-.editbar button+button:hover{color:#f58282}
+.filmModal small{color:var(--muted);font-size:13px}
 dialog{padding:0;border-radius:18px;border:1px solid #ffffff1e;width:min(94%,460px);background:#17191e;color:#f4f5f7;box-shadow:0 30px 100px #0009;max-height:89dvh;overscroll-behavior:contain}
 body:has(dialog[open]){overflow:hidden}
 dialog::backdrop{background:#050609bf;backdrop-filter:blur(7px)}
@@ -203,9 +183,8 @@ dialog>.icon{position:absolute;right:12px;top:12px;z-index:3;background:#303238;
 .filmModal h2{margin-top:14px}
 .filmModal h2 small{margin-left:9px}
 .filmModal p{margin:6px 0 20px}
-.filmModal .ticket,.gate{background:#ffffff06;padding:16px;margin-top:12px}
-.filmModal .editbar{right:9px;top:10px}
-.filmModal .when{padding-right:60px;gap:7px;font-size:14px}
+.chips{gap:8px;flex-wrap:wrap;margin-top:13px}
+.gate{background:#ffffff06;padding:16px;margin-top:12px}
 .gate{margin-top:30px;display:flex;align-items:center;gap:10px;font-size:13px;color:#aaaeb9}
 .gate button,#toast button{margin-left:auto;color:var(--gold);white-space:nowrap}
 #toast{position:fixed;z-index:10;bottom:28px;left:50%;transform:translateX(-50%);padding:13px 22px;display:flex;align-items:center;gap:24px;background:#292c34;border:1px solid #ffffff24;box-shadow:0 8px 32px #0006;border-radius:12px;max-width:92%;width:max-content}
@@ -213,7 +192,7 @@ dialog>.icon{position:absolute;right:12px;top:12px;z-index:3;background:#303238;
 .dialogbody input,.dialogbody select{padding:0 10px}
 .check input{height:auto}
 .dialogbody label{min-width:0}
-.gate,.filmModal .ticket{border:1px solid var(--line);border-radius:11px}
+.gate{border:1px solid var(--line);border-radius:11px}
 .filmModal aside button{width:100%;cursor:zoom-in}
 .filmModal h2{font-size:clamp(22px,2vw,34px);line-height:1.4}
 .browseFilm{gap:12px;border-top:1px solid var(--line);margin-top:30px;padding-top:20px}
@@ -270,8 +249,6 @@ dialog>.icon{position:absolute;right:12px;top:12px;z-index:3;background:#303238;
  #toolbar{flex-wrap:wrap;gap:16px}
  .search{width:180px}
  #toolbar h2{font-size:21px}
- .journal article>button{gap:13px;padding:13px}
- .journal article img{width:70px}
  .list .card{gap:14px}
  .details{flex-wrap:wrap;max-width:40%;justify-content:flex-end}
  .details b{margin:0}
@@ -300,11 +277,6 @@ dialog>.icon{position:absolute;right:12px;top:12px;z-index:3;background:#303238;
  .lucky{padding:0 12px}
  #orbit{gap:9px}
  .rail button{width:11px}
- .journal article{grid-template-columns:36% minmax(0,1fr)}
- .journal article>button{align-items:flex-start}
- .journal article img{width:54px}
- .journal .ticket{padding:16px}
- .editbar{top:10px;right:10px}
  .giftContent section{padding:25px}
 }
 @media(max-width:700px){
@@ -378,13 +350,6 @@ dialog>.icon{position:absolute;right:12px;top:12px;z-index:3;background:#303238;
  #banner{padding:12px}
  #banner div{width:100%}
  #banner div button:first-child{margin-right:auto}
- .journal article{display:block}
- .journal article>button{width:100%;align-items:center;padding:15px 18px}
- .journal article img{width:50px}
- .journal .ticket{border-top:1px dashed #ffe2a838;border-left:0;padding:16px 18px}
- .journal .ticket:before,.journal .ticket:after{width:9px;height:18px;border-radius:0 10px 10px 0;border:1px solid var(--line);border-left:0;top:-10px;left:-1px}
- .journal .ticket:after{left:auto;right:-1px}
- .when{font-size:14px;gap:5px}
  .dialogbody{padding:24px 20px}
  .filmModal{display:block}
  .filmModal aside img{max-height:39dvh;padding:15px}

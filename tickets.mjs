@@ -1,0 +1,141 @@
+import {postmark} from './postmarks.mjs?v=4'
+import {formats} from './model.mjs?v=3'
+
+// The palette follows the poster. It never depends on the private screening.
+const stocks=[
+  ['#ffe1ae','#39250f','#ae471e'],
+  ['#cfe3de','#152f31','#22726c'],
+  ['#f4d7d3','#3e1d22','#ad3840'],
+  ['#d2e3f3','#142a45','#295b97'],
+  ['#e6dcf4','#2a213c','#6d4290'],
+  ['#f6e9ce','#382a1a','#ab3e29'],
+  ['#f8caaa','#49251e','#a62f1c']
+]
+const colors=[1,0,2,3,4,6,5,1,5,3,2,4,0,5,3,1,6,0,2,5,3,1,6,5,4,3,0,2,5,3,1,0,4,3,2]
+export function stock(id){
+ const num=/^m(\d+)$/.exec(id)
+ const hue=(num&&colors[Number(num[1])-1])??Array.from(id).reduce((n,c)=>(31*n+c.codePointAt(0))%stocks.length,0)
+ const [paper,ink,dye]=stocks[hue]
+ return {paper,ink,dye}
+}
+export function press(shows){
+ // Number against the entire year, irrespective of the active filters and sort.
+ const timeline=[...shows].sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)||a.id.localeCompare(b.id))
+ const prints=new Map(),seen=new Map()
+ timeline.forEach((s,index)=>{
+  const watch=1+(seen.get(s.film)||0)
+  seen.set(s.film,watch)
+  const hour=Number(s.start.slice(0,2))
+  const seals=[s.seats.length>1?'duo':'standard']
+  if(watch>1)seals.push('repeat')
+  if(formats(s.tags).length)seals.push('special')
+  if(hour>=20||hour<5)seals.push('night')
+  prints.set(s.id,{serial:String(index+1).padStart(3,'0'),watch,seals})
+ })
+ return prints
+}
+export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,mini,term,esc}){
+ const records=press(shows)
+ const seals=[
+  ['standard',tr('独享银幕','ひとり映画'),tr('一个人看的场次','ひとりで観た回')],
+  ['duo',tr('结伴同行','一緒に映画'),tr('同场两张票或以上','同じ回でチケットが2枚以上')],
+  ['repeat',tr('再看一遍','もう一度'),tr('同一部电影，从第二次算起','同じ映画を2回目以降に観た回')],
+  ['special',tr('特别放映','特別上映'),tr('IMAX、4DX 等特殊场次','IMAX・4DXなどの特別上映')],
+  ['night',tr('夜场来客','レイトショー'),tr('晚八点至次日清晨五点前开场','20時から翌朝5時前に始まる回')]
+ ].map(([id,name,note])=>({id,name,note,total:shows.filter(s=>records.get(s.id).seals.includes(id)).length}))
+ const earned=seals.filter(s=>s.total).length
+ const qty=n=>n+tr(' 场','回')
+ const find=k=>seals.find(x=>x.id===k)
+ const applies=(s,k)=>!k||records.get(s.id).seals.includes(k)
+ const info=(f,s,detail=false)=>`<button class="keep" data-do="keepsake" data-movie="${esc(f.id)}" title="${tr('生成可分享的纪念票','記念チケットを作成')}">${ico('ticket',17)}${tr('纪念票','記念券')}</button>
+  ${editor?`<span class="stub-actions">${mini('edit','edit',tr('修改场次','鑑賞記録を編集'),'data-id="'+esc(s.id)+'"')}${mini('delete','bin',tr('删除场次','鑑賞記録を削除'),'data-id="'+esc(s.id)+'"')}</span>`:detail?'' :`<button class="view-film" data-film="${esc(f.id)}">${tr('详情','詳細')}${ico('right',15)}</button>`}`
+ const attrs=f=>{
+  const {paper,ink,dye}=stock(f.id)
+  return `style="--stock:${paper};--print:${ink};--dye:${dye}"`
+ }
+ const screen=s=>/^\d+$/.test(s.screen)?tr(esc(s.screen)+' 号厅','スクリーン '+esc(s.screen)):esc(s.screen)
+ const clock=s=>`<time datetime="${esc(s.date)}T${esc(s.start)}">${esc(s.start)}</time>${s.end?`<span>–</span>${s.end<=s.start?`<small>${tr('次日','翌日')}</small>`:''}${esc(s.end)}`:`<small>${tr('开场','開映')}</small>`}`
+ const groups=(s,n)=>{
+  const together=s.seats.length>1?`<b>${ico('people',13)}${s.seats.length}${tr(' 人同行','人で鑑賞')}</b>`:''
+  const watch=n>1?`<b>${ico('repeat',13)}${tr('第 '+n+' 刷',n+'回目')}</b>`:''
+  const tags=s.tags.length?s.tags:['普通场']
+  return `<span class="stub-tags">${together}${watch}${tags.map(t=>`<span>${esc(term(t))}</span>`).join('')}</span>`
+ }
+ const seat=s=>s.seats.map(code=>'<span>'+esc(code)+'</span>').join(' / ')
+ function card(s,active){
+  const f=film(s.film)
+  const {serial,watch,seals:m}=records.get(s.id)
+  const key=active||['duo','repeat','night','special','standard'].find(k=>m.includes(k))
+  const weekday=new Date(s.date+'T00:00:00Z').getUTCDay()
+  const day=ja?'日月火水木金土'[weekday]:'周'+'日一二三四五六'[weekday]
+  const pic=esc(f.id)
+  const fullTitle=esc(title(f))
+  return `<article class="admission" ${attrs(f)}>
+    <div class="pass">
+      <button class="stub-art" data-film="${pic}" aria-label="${tr('查看电影','作品の詳細')} · ${fullTitle}">${poster(f,'loading="lazy"')}</button>
+      <div class="stub-copy">
+        <div class="stub-time">
+          <time datetime="${esc(s.date)}">${esc(s.date.slice(5).replace('-','.'))}</time><span>${day}</span>
+          <span class="showtime">${clock(s)}</span>
+        </div>
+        <button class="stub-title" data-film="${pic}" title="${fullTitle}">${titleHTML(f)}</button>
+        <span class="stub-venue">${ico('pin',14)}<span lang="ja">${esc(s.venue)}</span><i></i><span>${screen(s)}</span></span>
+        ${groups(s,watch)}
+      </div>
+      <div class="stub-foot">${info(f,s)}</div>
+      <div class="stub-end">
+        <button class="seal-print" data-do="stamps" data-seal="${key}" aria-label="${tr('集章册','スタンプ帳')} · ${find(key).name}" title="${find(key).name}">${postmark(key)}</button>
+        <div class="stub-seat"><small>${s.seats.length>1?'SEATS':'SEAT'}</small><b class="${s.seats.length>1?'many':''}">${seat(s)}</b></div>
+        <div class="stub-code"><i aria-hidden="true"></i><span>CL 26 · ${serial}</span></div>
+      </div>
+    </div>
+  </article>`
+ }
+ function gallery(rows,active){
+  const groups=new Map()
+  for(const s of rows){
+   const month=s.date.slice(5,7)
+   if(!groups.has(month))groups.set(month,[])
+   groups.get(month).push(s)
+  }
+  return `<div class="ledger">${Array.from(groups,([m,items])=>{
+   const name=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'][+m-1]
+   const count=items.reduce((n,s)=>n+s.seats.length,0)
+   return `<section class="issue"><h3><b>${m}</b><span>月</span><small>${name}</small><i></i><span>${qty(items.length)} · ${count}${tr(' 张票','枚')}</span></h3>
+     <div class="spreads">${items.map(s=>card(s,active)).join('')}</div></section>`
+  }).join('')}</div>`
+ }
+ function compact(s){
+  const f=film(s.film)
+  const {serial,watch}=records.get(s.id)
+  return `<div class="counterfoil" ${attrs(f)}>
+    <div class="cf-date"><time>${esc(s.date.replaceAll('-','.'))}</time><span>№ ${serial}</span></div>
+    <div class="cf-row"><span class="showtime">${clock(s)}</span><b>${seat(s)}</b></div>
+    <span class="stub-venue">${ico('pin',14)}<span lang="ja">${esc(s.venue)}</span><i></i><span>${screen(s)}</span></span>
+    ${groups(s,watch)}
+    ${s.ticket?`<div class="cf-rate">${esc(s.ticket)}</div>`:''}
+    <div class="stub-foot">${info(f,s,true)}</div>
+   </div>`
+ }
+ function lobby(summary){
+  const numbers=[[summary.count,tr('场观影','回鑑賞')],[summary.tickets,tr('张电影票','枚のチケット')],[summary.venues,tr('家影院','館')]]
+  return `<div class="wrap lobby-title">
+    <div class="kicker"><i></i>TICKET COLLECTION</div>
+    <h1>${tr('观影票根','鑑賞記録')} <em>2026</em></h1>
+    <div class="metrics">${numbers.map(([n,t])=>`<div><b>${n}</b><span>${t}</span></div>`).join('')}</div>
+    <button data-do="stamps" class="book-link">${postmark('standard')}<span>${tr('我的集章册','スタンプ帳')}<b>${earned} / ${seals.length}</b></span>${ico('right',18)}</button>
+  </div>`
+ }
+ function album(focus){
+  const colors=['#ffc46e','#92ddcf','#f59b8e','#bda6f7','#98c9ff']
+  return `<section class="stampbook">
+    <div class="overline">CINELOG &nbsp; / &nbsp; 2026</div>
+    <h2 id="modalTitle">${tr('我的集章册','スタンプ帳')} <small>${earned} / ${seals.length}</small></h2>
+    <p>${tr('点一枚印章，重温那些场次。每场可以集到多枚印章。','スタンプを選んで、その日の記録へ。1回で複数のスタンプが集まります。')}</p>
+    <div class="imprints">${seals.map(({id,name,total,note},i)=>`<button data-do="seal-filter" data-seal="${id}" style="--stamp:${colors[i]}" class="${id===focus?'pressed':''}" ${!total?'disabled':''}>
+     ${postmark(id)}<span><b>${name}</b><small>${note}</small></span>
+     <strong>${total?qty(total):tr('待解锁','未獲得')}</strong>${ico('right',16)}</button>`).join('')}</div>
+  </section>`
+ }
+ return {gallery,compact,lobby,album,applies,find}
+}

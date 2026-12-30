@@ -1,4 +1,4 @@
-// Only these aggregates and movie metadata leave the encrypted archive.
+// Derive the film wall and annual statistics from the public screening records.
 export function formats(tags) {
   const keys = new Set()
   for (const t of tags) {
@@ -43,10 +43,7 @@ export function b64(bytes) {
   return btoa(Array.from(new Uint8Array(bytes),x=>String.fromCharCode(x)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
 }
 const context = new TextEncoder().encode('cinelog:2026:v1')
-export async function importKey(s) {
-  if (!/^[\w-]{43}$/.test(s)) throw Error('Invalid key')
-  return crypto.subtle.importKey('raw',un64(s),'AES-GCM',false,['encrypt','decrypt'])
-}
+// These helpers are only used for an optional, device-local editor credential.
 export async function seal(data,key) {
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const raw = new TextEncoder().encode(JSON.stringify(data))

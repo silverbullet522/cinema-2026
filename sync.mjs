@@ -1,103 +1,187 @@
-import {seal,unseal,summarize} from './model.mjs'
+const repo = 'https://api.github.com/repos/silverbullet522/cinema-2026'
+export const desktop = typeof location !== 'undefined' && location.hostname === '127.0.0.1' &&
+  typeof document !== 'undefined' && document.querySelector('meta[name="local-sync"]') !== null
+const endpoint = desktop ? './sync' : repo + '/contents/archive.json'
+const author = {name:'silverbullet522',email:'33773466+silverbullet522@users.noreply.github.com'}
+const shaPattern = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
+const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+const safeId = /^[a-zA-Z0-9][a-zA-Z0-9-]{0,79}$/
+const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b)
+export class SyncError extends Error {}
+const invalid = () => { throw new SyncError('invalid') }
+const conflict = () => { throw new SyncError('conflict') }
 
-const api='https://api.github.com/repos/silverbullet522/cinema-2026/contents/archive.json'
-export const desktop=typeof location!=='undefined' && location.hostname==='127.0.0.1' && document.querySelector('meta[name="local-sync"]')!==null
-const url=desktop?'./sync':api
-const enc=new TextEncoder()
-const decode64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
-const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
-const conflict=()=>{throw new SyncError('conflict')}
-export class SyncError extends Error{}
-export async function deviceKey(raw){
- const material=await crypto.subtle.importKey('raw',decode64(raw.replace(/-/g,'+').replace(/_/g,'/')+'='),'HKDF',false,['deriveKey'])
- return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:enc.encode('cinelog-2026'),info:enc.encode('local-github-credential')},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+// Validate and copy exactly the public fields. An archive or backup cannot
+// accidentally add a browser preference, credential, or transport property.
+function shape(value, required, optional=[]) {
+  if (!value || Object.getPrototypeOf(value) !== Object.prototype ||
+      required.some(k => !Object.hasOwn(value,k)) ||
+      Object.keys(value).some(k => !required.includes(k) && !optional.includes(k))) invalid()
 }
-function encode64(s){
- return btoa(Array.from(enc.encode(s),x=>String.fromCharCode(x)).join(''))
+function text(value, max, allowEmpty=false) {
+  if (typeof value !== 'string' || value.length > max || (!allowEmpty && !value.trim()) ||
+      /[\u0000-\u001f\u007f]/.test(value) ||
+      /(?:github_pat_|gh[opusr]_)[a-zA-Z0-9_]{16,}/.test(value)) invalid()
+  return value
 }
-async function request(token,data,legacy=false){
- const headers={Accept:'application/vnd.github+json'}
- if(token&&!desktop)headers.Authorization='Bearer '+token
- if(data)headers['Content-Type']='application/json'
- const response=await fetch(legacy?api+'?ref=84333d7c6f9103c4ae0cc55224c9bd7ebdca32af':url+(data?'':'?ref=main'),{
-   method:data?'PUT':'GET',headers,body:data?JSON.stringify(data):undefined,
-   credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
-   signal:AbortSignal.timeout(16000)
- })
- if(!response.ok){
-  if([409,422].includes(response.status))throw new SyncError('race')
-  if(response.status===429||response.headers.get('x-ratelimit-remaining')==='0')throw new SyncError('limit')
-  if([401,403,404].includes(response.status))throw new SyncError('auth')
-  throw new SyncError('offline')
- }
- return response.json()
+function id(value) {
+  if (!safeId.test(text(value,80)) || Object.hasOwn(Object.prototype,value)) invalid()
+  return value
 }
-export async function latest(token,legacy=false){
- const {content,sha}=await request(token,null,legacy)
- if(!/^[a-f0-9]{40,64}$/.test(sha)||!content)throw new SyncError('invalid')
- const data=JSON.parse(new TextDecoder().decode(decode64(content)))
- if(data.version!==1||!data.vault?.box||!Array.isArray(data.catalog)||data.catalog.some(f=>!/^[a-zA-Z0-9-]+$/.test(f.id)))throw new SyncError('invalid')
- return {sha,data}
+function poster(value) {
+  text(value,1200)
+  if (value === 'mark.svg' || /^img\/m\d+\.webp$/.test(value)) return value
+  if (!/^https:\/\/[^\s\\]+$/.test(value)) invalid()
+  let url
+  try { url = new URL(value) } catch { invalid() }
+  if (url.username || url.password || /[?&#](?:access_token|token|key|password|authorization)=/i.test(value)) invalid()
+  return value
 }
-export function merge(base,local,remote){
- const merged={}
- for (const list of ['films','shows']){
-  const index=rows=>new Map(rows.map(r=>[r.id,r]))
-  const a=index(base[list]),b=index(local[list]),c=index(remote[list])
-  const rows=[]
-  for (const id of new Set([...c.keys(),...b.keys()])){
-   const before=a.get(id),mine=b.get(id),theirs=c.get(id)
-   let result
-   if(equal(before,mine))result=theirs
-   else if(equal(before,theirs)||equal(mine,theirs))result=mine
-   else if(!before||!mine||!theirs)conflict()
-   else{
-    result={...theirs}
-    for (const field of new Set([...Object.keys(before),...Object.keys(mine)])){
-     if(equal(mine[field],before[field]))continue
-     if(!equal(theirs[field],before[field])&&!equal(mine[field],theirs[field]))conflict()
-     result[field]=mine[field]
+function list(value) {
+  if (!Array.isArray(value) || Object.keys(value).length !== value.length) invalid()
+  const items = value.map(v => text(v,150))
+  if (new Set(items).size !== items.length) invalid()
+  return items
+}
+function film(row) {
+  shape(row,['id','zh','ja','poster'],['provisional'])
+  const out = {id:id(row.id), zh:text(row.zh,100,true), ja:text(row.ja,160), poster:poster(row.poster)}
+  if (Object.hasOwn(row,'provisional')) {
+    if (typeof row.provisional !== 'boolean') invalid()
+    out.provisional = row.provisional
+  }
+  return out
+}
+function show(row) {
+  shape(row,['id','film','date','start','end','venue','screen','seats','tags'],['ticket'])
+  const date = text(row.date,10)
+  if (!/^2026-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/.test(date) ||
+      new Date(date + 'T00:00:00Z').toISOString().slice(0,10) !== date) invalid()
+  const start = text(row.start,5), end = text(row.end,5,true)
+  if (!clock.test(start) || (end && !clock.test(end)) || start===end) invalid()
+  const out = {
+    id:id(row.id), film:id(row.film), date, start, end,
+    venue:text(row.venue,90), screen:text(row.screen,60),
+    seats:list(row.seats), tags:list(row.tags)
+  }
+  if (!out.seats.length) invalid()
+  if (Object.hasOwn(row,'ticket')) out.ticket = text(row.ticket,80,true)
+  return out
+}
+function readRecords(value, fail=invalid) {
+  shape(value,['films','shows'])
+  const rows = (items,parse) => {
+    if (!Array.isArray(items) || Object.keys(items).length !== items.length) invalid()
+    const result = items.map(parse)
+    if (new Set(result.map(r=>r.id)).size !== result.length) fail()
+    return result
+  }
+  const films = rows(value.films,film), shows = rows(value.shows,show)
+  const ids = new Set(films.map(f=>f.id)), slots = new Set()
+  for (const row of shows) {
+    const slot = JSON.stringify([row.date,row.start,row.venue,row.screen])
+    if (!ids.has(row.film) || slots.has(slot)) fail()
+    slots.add(slot)
+  }
+  return {films,shows}
+}
+export function openCloud(archive) {
+  shape(archive,['version','films','shows'])
+  if (archive.version !== 2) invalid()
+  return readRecords({films:archive.films,shows:archive.shows})
+}
+
+async function request(url, token, body) {
+  const headers = {Accept:'application/vnd.github+json'}
+  if (token && !desktop) headers.Authorization = 'Bearer ' + token
+  if (body) headers['Content-Type'] = 'application/json'
+  const response = await fetch(url,{
+    method:body?'PUT':'GET',headers,body:body?JSON.stringify(body):undefined,
+    credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
+    signal:AbortSignal.timeout(16000)
+  })
+  if (!response.ok) {
+    if ([409,422].includes(response.status)) throw new SyncError('race')
+    if (response.status===429 || response.headers.get('x-ratelimit-remaining')==='0') throw new SyncError('limit')
+    if ([401,403,404].includes(response.status)) throw new SyncError('auth')
+    throw new SyncError('offline')
+  }
+  try { return await response.json() } catch { invalid() }
+}
+
+// The host checks the local Git identity; the browser checks the authenticated
+// account's repository role. The final write is always authorized by GitHub.
+export async function canEdit(token) {
+  if (desktop) return true
+  if (typeof token !== 'string' || !token.trim()) return false
+  try {
+    const {permissions} = await request(repo,token)
+    return permissions?.push===true || permissions?.admin===true
+  } catch { return false }
+}
+export async function latest(token) {
+  const file = await request(endpoint+'?ref=main',token)
+  if (typeof file?.sha !== 'string' || !shaPattern.test(file.sha) ||
+      typeof file.content !== 'string' || !file.content) invalid()
+  let parsed
+  try {
+    const bytes = Uint8Array.from(atob(file.content),c=>c.charCodeAt(0))
+    parsed = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
+  } catch { invalid() }
+  return {sha:file.sha,data:{version:2,...openCloud(parsed)}}
+}
+
+export function merge(base,local,remote) {
+  const sources = [base,local,remote].map(data=>readRecords(data))
+  const merged = {films:[],shows:[]}
+  for (const name of ['films','shows']) {
+    const [a,b,c] = sources.map(data=>new Map(data[name].map(r=>[r.id,r])))
+    for (const key of new Set([...c.keys(),...b.keys()])) {
+      const before = a.get(key), mine = b.get(key), theirs = c.get(key)
+      let result
+      if (equal(before,mine)) result = theirs
+      else if (equal(before,theirs) || equal(mine,theirs)) result = mine
+      else if (!before || !mine || !theirs) conflict()
+      else {
+        result = {...theirs}
+        for (const field of new Set([...Object.keys(before),...Object.keys(mine)])) {
+          if (equal(mine[field],before[field])) continue
+          if (!equal(theirs[field],before[field]) && !equal(mine[field],theirs[field])) conflict()
+          if (Object.hasOwn(mine,field)) result[field] = mine[field]
+          else delete result[field]
+        }
+      }
+      if (result) merged[name].push(result)
     }
-   }
-   if(result)rows.push(result)
   }
-  merged[list]=rows
- }
- const ids=new Set(merged.films.map(f=>f.id))
- const slots=new Set()
- for(const s of merged.shows){
-  const slot=JSON.stringify([s.date,s.start,s.venue,s.screen])
-  if(!ids.has(s.film)||slots.has(slot))conflict()
-  slots.add(slot)
- }
- merged.films=merged.films.filter(f=>merged.shows.some(s=>s.film===f.id))
- return merged
+  const used = new Set(merged.shows.map(s=>s.film))
+  merged.films = merged.films.filter(f=>used.has(f.id))
+  return readRecords(merged,conflict)
 }
-export async function openCloud(archive,key){
- try{return await unseal(archive.vault,key)}catch{throw new SyncError('invalid')}
-}
-export async function publish({token,key,draft,onCurrent=()=>true}){
- if(!desktop&&!token)throw new SyncError('auth')
- const mine=await unseal(draft,key)
- for(let attempt=0;attempt<3;attempt++){
-  const {sha,data}=await latest(token)
-  const theirs=await openCloud(data,key)
-  if(equal(mine,theirs))return {archive:data,records:theirs}
-  let records=mine
-  if(draft.parent!==data.vault.iv){
-   if(!draft.base||draft.base.iv!==draft.parent)conflict()
-   records=merge(await unseal(draft.base,key),mine,theirs)
-   if(equal(records,theirs))return {archive:data,records}
+
+export async function publish({token,draft,onCurrent=()=>true}) {
+  if (!desktop && (typeof token !== 'string' || !token.trim())) throw new SyncError('auth')
+  shape(draft,['id','base','records'])
+  text(draft.id,160)
+  const base = readRecords(draft.base), mine = readRecords(draft.records)
+  for (let attempt=0; attempt<3; attempt++) {
+    const {sha,data} = await latest(token)
+    if (!onCurrent()) throw new SyncError('stale')
+    const theirs = {films:data.films,shows:data.shows}
+    const records = equal(base,theirs) ? mine : merge(base,mine,theirs)
+    if (equal(records,theirs)) return {archive:data,records:theirs}
+    const archive = {version:2,...records}
+    const bytes = new TextEncoder().encode(JSON.stringify(archive,null,1))
+    const content = btoa(Array.from(bytes,x=>String.fromCharCode(x)).join(''))
+    try {
+      const result = await request(endpoint,token,{
+        message:'Sync cinema journal',branch:'main',sha,author,committer:author,content
+      })
+      if (!result?.content?.sha) throw new SyncError('offline')
+      return {archive,records}
+    } catch (e) {
+      if (!(e instanceof SyncError && e.message==='race')) throw e
+    }
   }
-  const vault=await seal(records,key)
-  const archive={version:1,...summarize(records),vault}
-  if(!onCurrent())throw new SyncError('stale')
-  const author={name:'silverbullet522',email:'33773466+silverbullet522@users.noreply.github.com'}
-  try{
-   const result=await request(token,{message:'Sync cinema journal',branch:'main',sha,author,committer:author,content:encode64(JSON.stringify(archive,null,1))})
-   if(!result.content?.sha)throw new SyncError('offline')
-   return {archive,records}
-  }catch(e){if(!(e instanceof SyncError&&e.message==='race'))throw e}
- }
- throw new SyncError('race')
+  throw new SyncError('race')
 }

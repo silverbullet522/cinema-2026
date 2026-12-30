@@ -9,21 +9,22 @@
 <title>映记 · 2026 观影手记</title>
 <meta name="description" content="2026 年的电影收藏。浏览日本版海报、双语片名和年度观影统计。">
 <link rel="icon" href="./mark.svg?v=3">
-<link rel="preload" as="image" href="./img/tokyo.png">
+<link rel="preload" as="fetch" href="./archive.json?v=4" crossorigin>
 <link rel="preload" as="font" href="./fonts/barlow.woff2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./style.css?v=3">
+<link rel="stylesheet" href="./style.css?v=4">
 <link rel="stylesheet" href="./recap.css?v=3">
-<script type="module" src="./app.mjs?v=3"></script>
+<link rel="stylesheet" href="./tickets.css?v=4">
+<script type="module" src="./app.mjs?v=4"></script>
 </head>
 <body>
 <header><div class="wrap nav">
 <button id="logo" aria-label="映记首页"><img src="mark.svg?v=3" alt="" width="46" height="42"><span>映记</span><small>CINELOG</small></button>
-<nav aria-label="页面"><button data-page="wall" aria-current="page">电影墙</button><button data-page="year">年度回顾</button><button data-page="diary" hidden>观影票根</button></nav>
-<div class="tools"><button id="language" lang="ja">日本語</button><button id="access">私密入口</button></div>
+<nav aria-label="页面"><button data-page="wall" aria-current="page">电影墙</button><button data-page="year">年度回顾</button><button data-page="diary">观影票根</button></nav>
+<div class="tools"><button id="language" lang="ja">日本語</button><button id="access">管理</button></div>
 </div></header>
 <main>
-<section id="hero" data-slide="0">
-<div class="frame"><img id="still" fetchpriority="high" src="img/tokyo.png" alt=""></div>
+<section id="hero" data-slide="0" hidden>
+<div class="frame"><img id="still" fetchpriority="high" alt=""></div>
 <canvas id="sparks" aria-hidden="true"></canvas>
 <button id="sky" aria-label="点亮夜空"></button>
 <div class="wrap splash">
@@ -36,10 +37,14 @@
 <div class="slider"><div id="caption" aria-live="polite"></div><div id="orbit"></div></div>
 </div>
 </section>
+<section id="lobby" hidden></section>
 <div class="wrap" id="area">
 <div id="banner" hidden></div>
+<div id="sift">
 <div id="toolbar"></div>
 <div id="filters"></div>
+</div>
+<div id="selection" hidden></div>
 <div id="results"><p role="status">正在整理片单…</p></div>
 <noscript>请启用 JavaScript 后查看片单。</noscript>
 </div></main>
