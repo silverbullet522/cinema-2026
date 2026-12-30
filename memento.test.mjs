@@ -1,3 +1,4 @@
+import {annualReview} from './recap.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -148,3 +149,26 @@ for(const ja of [false,true]){
     assert.deepEqual(drawn,view.catalog.map(f=>f.poster))
   })
 }
+
+test('annual recaps print the annual record and day strip at every preset in both languages',async t=>{
+  const drawn=[]
+  const text=mockBrowser(t,drawn)
+  const view={...summarize(archive),review:annualReview(archive.shows)}
+  const {first,last,busiest}=view.review
+  const expected=[first,last,...busiest].map(s=>view.catalog.find(f=>f.id===s.film).poster)
+  const cache=new Map()
+  for(const ja of [false,true]){
+    for(const [width,height] of [[2904,3468],[2800,5483],[3000,3000],[2800,3500],[2800,4200],[2160,3840],[1920,1080]]){
+      drawn.length=text.length=0
+      const canvas=await renderSouvenir({view,ja,width,height,texture:'washi',cache})
+      assert.deepEqual([canvas.width,canvas.height],[width,height])
+      assert.deepEqual(drawn,expected)
+      for(const label of [ja?'年間まとめ':'年度回顾',ja?'鑑賞日数':'观影天数',ja?'鑑賞済':'已观影','SOUVENIR','CINELOG',...busiest.map(s=>s.start)]){
+        assert.ok(text.includes(label),label)
+      }
+      assert.ok(text.includes(String(Math.floor(view.summary.duration/60))))
+      assert.ok(text.includes(String(view.summary.duration%60)))
+      assert.doesNotMatch(text.join(''),/特殊场次|特別上映/)
+    }
+  }
+})

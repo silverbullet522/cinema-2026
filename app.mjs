@@ -1,6 +1,6 @@
 import {ticketBook,posterOptions,ticketTexture,texturePicker,bindTexture} from './tickets.mjs?v=15'
 import {createPicker} from './stitch.mjs?v=15'
-import {recap} from './recap.mjs?v=3'
+import {recap,annualReview} from './recap.mjs?v=16'
 import {summarize,formats,minutes,seal,unseal} from './model.mjs?v=3'
 import {desktop,canEdit,latest,publish,openCloud,SyncError} from './sync.mjs?v=7'
 const $=q=>document.querySelector(q)
@@ -49,6 +49,7 @@ const langs=new URLSearchParams(location.search)
 let ja=langs.get('lang')==='ja'
 try{if(!langs.has('lang'))ja=localStorage.getItem('cinelog-lang')==='ja'}catch{}
 const tr=(zh,jp)=>ja?jp:zh
+const recapButton=()=>tr('保存年度回顾','年間まとめを保存')
 const title=f=>ja?f.ja:(f.zh||f.ja)
 const titleHTML=f=>'<strong>'+esc(title(f))+'</strong>'+(!ja&&f.zh?'<span lang="ja">'+esc(f.ja)+'</span>':'')
 const terms={'其他制式':'その他','特别场':'特別上映','普通场':'通常上映','IMAX 激光 GT':'IMAX レーザー GT','IMAX 激光':'IMAX レーザー','中英字幕':'中国語・英語字幕','4K 修复':'4K リマスター'}
@@ -82,7 +83,7 @@ const photo=i=>i===0?'img/tokyo.png':i<3?'img/wide'+i+'.jpg':'img/cover'+(i-1)+'
 const two=n=>String(n).padStart(2,'0')
 function hero(){
  const s=view.summary
- $('#metrics').innerHTML=[[s.count,tr('场观影','回鑑賞')],[view.catalog.length,tr('部电影','作品')],[s.venues,tr('家影院','館')],[s.special,tr('场特殊放映','回特別上映')]].map(([num,t])=>`<div><b>${num}</b><span>${t}</span></div>`).join('')
+ $('#metrics').innerHTML=[[s.count,tr('场观影','回鑑賞')],[view.catalog.length,tr('部电影','作品')],[s.venues,tr('家影院','館')],page==='year'?[s.tickets,tr('张票','枚')]:[s.special,tr('场特殊放映','回特別上映')]].map(([num,t])=>`<div><b>${num}</b><span>${t}</span></div>`).join('')
  const f=film(covers[slide])
  const path=photo(slide)
  if(!$('#still').hasAttribute('src'))$('#still').src=path
@@ -104,6 +105,10 @@ function hero(){
  $('#sky').setAttribute('aria-label',tr('点亮夜空，放一束烟花','夜空に花火を打ち上げる'))
  $('#caption').innerHTML=f?`<button data-film="${f.id}">${ico('frame',16)}${esc(title(f))}</button>`:''
  $('#orbit').innerHTML=mini('prev','left',tr('上一张封面','前のカバー'))+`<span class="slideNo">${two(slide+1)}</span><span class="rail">`+covers.map((x,i)=>`<button data-slide="${i}" aria-label="${tr('封面 ','カバー ')+two(i+1)}" aria-pressed="${i===slide}"><i></i></button>`).join('')+`</span><span class="slideNo end">${two(covers.length)}</span>`+mini('next','right',tr('下一张封面','次のカバー'))
+ if(page==='year'){
+  $('#gifts').innerHTML=`<button data-do="save-recap" class="admit">${ico('save',20)}${recapButton()}<i></i>${ico('arrow',17)}</button><button data-do="souvenir" class="lucky">${ico('ticket',18)}${tr('纪念海报','記念ポスター')}</button>`
+  return
+ }
  $('#gifts').innerHTML=`<button data-do="souvenir" class="admit">${ico('ticket',20)}${tr('年度纪念海报','記念ポスター')}<i></i>${ico('arrow',17)}</button><button data-do="random" class="lucky">${ico('shuffle',18)}${tr('随机回看','おまかせで一作')}</button>`
 }
 const reduce=matchMedia('(prefers-reduced-motion: reduce)')
@@ -125,11 +130,14 @@ function shuffle(){
  rollIndex=0
  details(carousel[0])
 }
-function souvenir(){
+function souvenir(annual=false){
  if(!view.catalog.length){toast(tr('片单还是空的','作品がありません'));return}
- const name=tr('年度纪念海报','年間記念ポスター')
+ const name=annual?tr('年度回顾','年間まとめ'):tr('年度纪念海报','年間記念ポスター')
  const catalog=[...new Set([...db.shows].sort(byDate).reverse().map(s=>s.film))].map(film)
- const printView={catalog,summary:view.summary}
+ const review=annual?annualReview(db.shows):null
+ const printView={catalog,summary:view.summary,review}
+ const description=annual?tr('收录观影时长、常去影院、重看片单与观影日历。','鑑賞時間、映画館別の記録、再鑑賞作品、鑑賞カレンダーを1枚に。'):
+  tr('按初次观看的顺序，收录 '+catalog.length+' 部电影。','初めて観た順に全'+catalog.length+'作品を収録。')
  const sizes=[[2904,3468],[2800,5483],[3000,3000,'1:1'],[2800,3500,'4:5'],[2800,4200,'2:3'],[2160,3840,'9:16']]
  const busy=`<span class="printing">${ico('film',26)}${tr('正在冲印…','作成中…')}</span>`
  modal(`<div class="giftContent">
@@ -137,7 +145,7 @@ function souvenir(){
   <section>
    <div class="overline">2026 &nbsp; / &nbsp; FILM ARCHIVE</div>
    <h2 id="modalTitle">${name}</h2>
-   <p>${tr('按初次观看的顺序，收录 '+catalog.length+' 部电影。','初めて観た順に全'+catalog.length+'作品を収録。')}</p>
+   <p>${description}</p>
    <div class="printOptions">
     <label>${tr('画幅与尺寸','画像サイズ')}<select id="printSize">
      ${sizes.map(([w,h,r])=>`<option value="${w}x${h}">${w} × ${h}${r?' ('+r+')':''}</option>`).join('')}
@@ -151,7 +159,7 @@ function souvenir(){
      <label><input type="radio" name="printTone" value="light" checked><span>${tr('暖白','アイボリー')}</span></label>
      <label><input type="radio" name="printTone" value="dark"><span>${tr('墨黑','墨黒')}</span></label>
     </div>
-    <label class="printOnly"><input id="printPure" type="checkbox">${tr('纯海报墙','ポスターのみ')}</label>
+    <label class="printOnly" ${annual?'hidden':''}><input id="printPure" type="checkbox">${tr('纯海报墙','ポスターのみ')}</label>
    </div>
    <div id="printTools" aria-live="polite"></div>
   </section>
@@ -181,7 +189,7 @@ function souvenir(){
  async function generate(id){
   if(!active(id))return
   try{
-   const [{validSize,renderSouvenir},{timeStamp}]=await Promise.all([import('./souvenir.mjs?v=15'),import('./ticket-pack.mjs?v=15')])
+   const [{validSize,renderSouvenir},{timeStamp}]=await Promise.all([import('./souvenir.mjs?v=16'),import('./ticket-pack.mjs?v=15')])
    if(!active(id))return
    const [width,height]=dims.map(d=>d.valueAsNumber)
    if(!validSize(width,height)){
@@ -201,7 +209,7 @@ function souvenir(){
    url=URL.createObjectURL(blob)
    show(id)
    const filename=()=>timeStamp()+'-'+width+'x'+height+'.png'
-   tools.innerHTML=`<a href="${url}" download="${filename()}" class="primary">${ico('save')}${tr('保存高清海报','ポスターを保存')}</a><small>PNG &nbsp;·&nbsp; ${width} × ${height} px</small>`
+   tools.innerHTML=`<a href="${url}" download="${filename()}" class="primary">${ico('save')}${annual?tr('保存回顾图','画像を保存'):tr('保存高清海报','ポスターを保存')}</a><small>PNG &nbsp;·&nbsp; ${width} × ${height} px</small>`
    tools.firstChild.onclick=e=>{e.currentTarget.download=filename()}
   }catch{
    if(!active(id))return
@@ -342,7 +350,8 @@ function render(){
  $('#access').classList.toggle('active',connected())
  banner()
  if(page==='year'){
-  $('#toolbar').innerHTML=`<h2>${tr('年度回顾','一年を振り返る')}</h2>`
+  $('#toolbar').innerHTML=`<h2>${tr('年度回顾','一年を振り返る')}</h2>
+   <button class="primary recap-save" data-do="save-recap">${ico('save',17)}${tr('保存为图片','画像を保存')}</button>`
   $('#filters').innerHTML=''
   stats()
   return
@@ -519,7 +528,7 @@ function details(id,showId){
  </section></div>`,'wide')
 }
 function stats(){
- $('#results').innerHTML=recap({view:{catalog:view.catalog,summary:view.summary},ja,esc,poster,title})
+ $('#results').innerHTML=recap({view,review:annualReview(db.shows),ja,esc,poster,title})
 }
 function changePage(p,filter=''){
  const url=new URL(location.href)
@@ -926,12 +935,23 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button')
  if(!b||!view)return
  const d=b.dataset,a=d.do
- if(d.page)changePage(d.page)
+ if(d.page){
+  changePage(d.page)
+  if(d.page==='year')$('#toolbar').scrollIntoView({block:'start'})
+ }
  if(d.film)inspect(d.film,b.closest('[data-show]')?.dataset.show)
  if(a==='back'||a==='forward')step(a==='back'?-1:1)
  if(a==='zoom')box.classList.toggle('enlarge')
  if(a==='random')shuffle()
  if(a==='souvenir')souvenir()
+ if(a==='save-recap')souvenir(true)
+ if(d.cinema){
+  changePage('diary')
+  venue=d.cinema
+  $('#venue').value=venue
+  results()
+  $('#toolbar').scrollIntoView({block:'start'})
+ }
  if(d.format){changePage('wall',d.format);$('#toolbar').scrollIntoView()}
  if(a==='prev'||a==='next'||d.slide!=null){
   slide=d.slide!=null?+d.slide:(slide+(a==='prev'?-1:1)+covers.length)%covers.length
@@ -989,7 +1009,7 @@ async function start(){
  }
  try{
   try{
-   const res=await fetch('./archive.json?v=4',{cache:'no-cache'})
+   const res=await fetch('./archive.json?v=16',{cache:'no-cache'})
    if(!res.ok)throw Error()
    original=await res.json();db=openCloud(original)
   }catch{
@@ -1027,6 +1047,7 @@ async function start(){
   }else $('[data-do="monthly"]')?.click()
  }
  if(!box.open&&langs.get('print')==='poster')souvenir()
+ if(!box.open&&langs.get('print')==='recap')souvenir(true)
  if(!box.open&&langs.get('print')==='tickets'&&dest==='diary')printCollection()
  if(!box.open)synchronize()
 }

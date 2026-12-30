@@ -1,3 +1,4 @@
+import {reviewNumbers,weekNames} from './recap.mjs?v=16'
 import {ticketFonts,japaneseFont,pen,paperStock,ticketColors,reel,seal,barcode} from './memento.mjs?v=15'
 
 const {print,slant,sans,cn,jp}=ticketFonts
@@ -196,9 +197,163 @@ function titleOnly(c,p,f,ja,font,{x,y,w,h},ink){
   }
 }
 
+// The recap fits inside the same printed frame as the poster wall. Each
+// section uses local coordinates so text and pictures keep their proportions.
+function drawReview(c,layout,view,images,stock,font,ja){
+  const {summary:s,catalog,review:r}=view
+  const t=(zh,jp)=>ja?jp:zh
+  const ink=stock.ink,red='#a43328',p=pen(c,ink),accent=pen(c,red)
+  const label='700 82px '+sans
+  const unit=t('场','回')
+  const index=new Map(catalog.map((film,i)=>[film.id,i]))
+  const filmName=id=>{
+    const f=catalog[index.get(id)]
+    return ja?f.ja:f.zh||f.ja
+  }
+  const dateText=show=>show.date.slice(5).replace('-','.')
+  const scaleUnit=layout.span/1000
+  const height=(layout.bottom-layout.top)/scaleUnit
+  c.save()
+  c.translate((c.canvas.width-layout.span)/2,layout.top)
+  c.scale(scaleUnit,scaleUnit)
+  const line=(x,y,w)=>p.line(x,y,x+w,y,1.1,.56)
+  const middle=(value,face,x,y,w,h,tracking=0,opacity=1)=>p.text(value,face,x,y,w,h,'center',tracking,opacity)
+  function picture(show,x,y,w,h){
+    const i=index.get(show.film)
+    const im=images[i]
+    if(!im){titleOnly(c,p,catalog[i],ja,font,{x,y,w,h},ink);return}
+    const scale=Math.min(w/im.naturalWidth,h/im.naturalHeight)
+    const dw=im.naturalWidth*scale,dh=im.naturalHeight*scale
+    c.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh)
+  }
+  function highlights(y,h){
+    const a=Math.min(h,339)
+    for(const [show,left,tag] of [[r.first,0,t('首场','最初')],[r.last,800,t('末场','最後')]]){
+      picture(show,left,y,200,h-a*.199)
+      middle(tag+'   '+dateText(show),label,left,y+h-a*.157,200,a*.084,3)
+    }
+    const center=y+h/2
+    middle(t('累计放映时长','合計上映時間'),font,220,center-a*.432,560,a*.115,22)
+    const main=center-a*.234
+    const big=a*.355
+    if(s.unknown<s.count){
+      p.text(Math.floor(s.duration/60),print,215,main,164,big,'right',4)
+      p.text(t('小时','時間'),label,392,main+big*.60,91,big*.37)
+      p.text(s.duration%60,print,495,main,166,big,'right',4)
+      p.text('分',label,677,main+big*.60,90,big*.37)
+    }else middle('—',font,220,main,560,big)
+    const note=s.unknown?t('仅统计有散场时间的场次','終了時刻の記録がある回のみ'):t('含映前时间','予告編等を含む')
+    middle(note,label,212,center+a*.17,576,a*.061,4,.65)
+    const details=t(s.tickets+' 张票   ·   '+s.together+' 场同行   ·   周末 '+r.weekend+' 场',
+      'チケット '+s.tickets+'枚   ·   同行 '+s.together+'回   ·   土日 '+r.weekend+'回')
+    middle(details,label,212,center+a*.318,576,a*.084,2)
+  }
+  function metrics(y,h){
+    line(0,y,1000)
+    const v=Math.min(h,157)
+    const center=y+h/2
+    reviewNumbers(r,ja).forEach(([n,caption],i)=>{
+      const x=200*i
+      if(i)p.line(x,center-v*.31,x,center+v*.31,1,.4)
+      middle(n,print,x+8,center-v*.346,184,v*.415,3)
+      middle(caption,label,x+6,center+v*.164,188,v*.178,3,.85)
+    })
+    line(0,y+h,1000)
+  }
+  function lists(y,h,expanded){
+    const top=y+h*.118,body=y+h*.365,step=h*.198
+    const column=expanded?467:345
+    const head=(name,x,w)=>p.text(name,font,x,top,w,h*.13,'left',9)
+    const row=(name,n,i,x)=>{
+      const at=body+step*i
+      p.text(name,label,x,at,column-61,h*.096,'left')
+      p.text(n+unit,label,x+column-56,at,56,h*.096,'right')
+      if(i<2)p.line(x,at+h*.145,x+column,at+h*.145,.8,.24)
+    }
+    head(t('常去影院','よく行った映画館'),0,column)
+    r.venues.slice(0,3).forEach(([name,n],i)=>row(name,n,i,0))
+    const right=1000-column
+    head(t('一看再看','再鑑賞した作品'),right,column)
+    r.repeats.slice(0,3).forEach(([id,n],i)=>row(filmName(id),n,i,right))
+    if(!r.repeats.length)p.text(t('每部电影只看了一次','全作品を1回ずつ鑑賞'),label,right,body,column,h*.1,'left',3,.7)
+    if(!expanded)week(column+32,y+h*.136,1000-2*column-64,h*.731)
+    for(const x of expanded?[500]:[column+16,right-16])p.line(x,top,x,y+h*.867,1,.29)
+  }
+  function week(x,y,w,h){
+    const step=w/7,peak=Math.max(...r.week,1)
+    const days=weekNames(ja)
+    for(const [i,n] of r.week.entries()){
+      const left=x+step*i,bar=n/peak*h*.58,base=y+h*.76
+      const color=n===peak?accent:p
+      c.fillStyle=n===peak?red:ink
+      c.fillRect(left+.258*step,base-bar,step*.484,bar)
+      color.text(n,print,left,base-bar-h*.169,step,h*.13,'center')
+      color.text(days[i],label,left,y+h*.856,step,h*.126,'center')
+    }
+  }
+  function expandedCharts(y,h){
+    line(0,y,1000)
+    p.text(t('一周观影分布','曜日別の鑑賞回数'),font,0,y+h*.097,445,Math.min(37,h*.128),'left',9)
+    week(0,y+h*.29,462,h*.61)
+    p.line(500,y+h*.1,500,y+h*.9,1,.31)
+    p.text(t('放映制式','上映形式'),font,533,y+h*.097,451,Math.min(37,h*.128),'left',9)
+    const most=Object.entries(s.byFormat).filter(([k])=>!['特别场','其他制式'].includes(k)).sort((a,b)=>b[1]-a[1]).slice(0,5)
+    if(!most.length)p.text(t('普通场','通常上映'),label,533,y+h*.35,450,h*.1)
+    for(const [i,[key,n]] of most.entries()){
+      const at=y+h*(.296+i*.13)
+      p.text(key,print,533,at,119,Math.min(h*.084,29),'left',2)
+      c.fillStyle=i?ink:red
+      c.fillRect(670,at+h*.026,237*n/most[0][1],h*.031)
+      p.text(n+unit,label,920,at,80,Math.min(27,h*.084),'right')
+    }
+  }
+  function marathon(y,h){
+    line(0,y,1000)
+    const shows=r.busiest,n=shows.length
+    const head=n>1?t('连看最多的一天','最多鑑賞日'):t('年度首场','最初の1本')
+    const cap=Math.min(h*.085,35)
+    p.text(head,font,0,y+h*.062,540,cap,'left',10)
+    p.text(dateText(shows[0])+'   /   '+n+' '+unit,'800 120px Barlow,'+sans,555,y+h*.062,445,cap,'right',3)
+    const cols=Math.ceil(n/Math.ceil(n/8))
+    const rows=Math.ceil(n/cols),cellH=h*.816/rows,cellW=Math.min(1008/cols,cellH*.76)
+    for(const [i,show] of shows.entries()){
+      const row=Math.floor(i/cols)
+      const left=(1000-cellW*Math.min(cols,n-row*cols))/2+i%cols*cellW
+      const top=y+h*.193+row*cellH
+      picture(show,left+4,top,cellW-8,cellH*.85)
+      middle(show.start,print,left,top+cellH*.888,cellW,Math.min(cellH*.084,29),6)
+    }
+  }
+  // Portrait prints have room for a second comparison row. A very wide
+  // custom print places the film strip next to the totals.
+  if(height<690){
+    const scale=.57
+    c.save();c.scale(scale,scale)
+    const h=height/scale
+    highlights(0,h*.435)
+    metrics(h*.435,h*.195)
+    lists(h*.63,h*.37,false)
+    c.restore()
+    c.save();c.translate(605,0);c.scale(.395,.395)
+    marathon(0,height/.395)
+    c.restore()
+  }else{
+    const tall=height>=1280
+    const h=tall?Math.min(height*.82,1320):height
+    const first=h*.293,second=h*.417,third=h*.649
+    highlights(0,first)
+    metrics(first,second-first)
+    lists(second,third-second,tall)
+    if(tall)expandedCharts(third,height-h)
+    marathon(height-h+third,h-third)
+  }
+  c.restore()
+}
+
 export async function renderSouvenir({view,ja,width=2904,height=3468,pure=false,dark=false,texture='original',typeface='classic',cache=new Map()}){
   if(!validSize(width,height))throw RangeError('Invalid print size')
-  const title=ja?'映画鑑賞記録':'观影手记'
+  const review=!!view.review&&!pure
+  const title=review?(ja?'年間まとめ':'年度回顾'):(ja?'映画鑑賞記録':'观影手记')
   const font=ja?japaneseFont(typeface):cn
   const fonts=document.fonts&&!pure?Promise.allSettled([
     document.fonts.load(print,'CINELOG SOUVENIR 0123456789'),
@@ -212,7 +367,8 @@ export async function renderSouvenir({view,ja,width=2904,height=3468,pure=false,
   }))
   await fonts
   const ratios=images.map(im=>im?im.naturalWidth/im.naturalHeight:1/Math.SQRT2)
-  const layout=posterLayout(width,height,ratios,pure)
+  const u=Math.min(width,height)
+  const layout=review?{span:width-.092*u,top:.14*u,bottom:height-.146*u}:posterLayout(width,height,ratios,pure)
   const canvas=document.createElement('canvas')
   canvas.width=width
   canvas.height=height
@@ -224,6 +380,10 @@ export async function renderSouvenir({view,ja,width=2904,height=3468,pure=false,
   c.fillStyle=pure?(dark?'#121315':'#f6f3eb'):(dark?'#101113':'#efeee9')
   c.fillRect(0,0,width,height)
   if(!pure)ticket(c,layout,width,height,ja,view,texture,stock,title,font,dark)
+  if(review){
+    drawReview(c,layout,view,images,stock,font,ja)
+    return canvas
+  }
   const p=pen(c,stock.ink)
   layout.items.forEach((item,i)=>{
     const {x,y,w,h}=item

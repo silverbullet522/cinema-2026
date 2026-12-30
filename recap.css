@@ -184,3 +184,51 @@
 @media(prefers-reduced-motion:reduce) {
   .recap * { transition:none!important; }
 }
+
+/* Viewing days and the films behind the records. */
+.recap .recap-extra{grid-column:1/-1}
+.recap-extra>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-block:1px solid var(--hairline);padding:26px 0}
+.recap-extra>div>div{display:grid;place-items:center;gap:9px;text-align:center;padding-inline:5px}
+.recap-extra>div>div+div{border-left:1px solid var(--hairline)}
+.recap-extra b{font:800 clamp(36px,4vw,70px)/1 Barlow,sans-serif;color:var(--apricot)}
+.recap-extra span{font-size:clamp(12px,1vw,16px);font-weight:600}
+.recap-extra p{color:var(--ash);font-size:12px;line-height:1.6;padding-top:12px}
+.recap :is(.recap-week,.recap-venues) h3{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--hairline);padding-bottom:15px;margin-bottom:9px}
+.recap :is(.recap-week,.recap-day) h3 small{font:600 14px/1.4 system-ui;color:var(--apricot)}
+.recap .recap-venues{display:flex;flex-direction:column}
+.recap .recap-venues button{flex:1;position:relative;display:grid;width:100%;align-items:center;grid-template-columns:27px 1fr max-content 18px;gap:10px;padding:15px 0;font-size:clamp(13px,1.08vw,17px);border-bottom:1px solid var(--hairline)}
+.recap-venues span{font:800 20px/1 Barlow;color:var(--apricot)}
+.recap-venues strong{overflow-wrap:anywhere;font-weight:500}
+.recap-venues b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.recap-venues i{position:absolute;height:2px;bottom:-1px;background:var(--apricot);opacity:.65}
+.recap-venues button:is(:hover,:focus-visible){color:var(--apricot)}
+.recap .recap-day .recap-films{grid-template-columns:repeat(auto-fit,minmax(17%,1fr));gap:clamp(7px,.8vw,14px)}
+.recap-day .recap-art b{font:800 16px/1 Barlow;letter-spacing:.04em}
+.recap-day .recap-film strong{font-size:clamp(12px,1vw,15px)}
+.recap .recap-week{display:flex;flex-direction:column}
+.recap .recap-week.span-week{grid-column:1/-1}
+.recap-week>div{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:end;min-height:186px;flex:1;padding-top:12px}
+.recap-week>div>div{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:8px;color:var(--ash);min-width:0}
+.recap-week b{font:800 20px/1 Barlow}
+.recap-week i{background:#6c6e75;width:49%;min-height:2px;border-radius:4px 4px 0 0}
+.recap-week span{font-size:13px;white-space:nowrap}
+.recap-week>div>.is-peak{color:var(--apricot)}
+.recap-week .is-peak i{background:currentColor}
+@media(max-width:650px){
+ .recap-extra>div{padding:16px 0}
+ .recap-extra span{font-size:11px;line-height:1.5;max-width:5.4em;text-wrap:balance}
+ .recap-extra>div>div{grid-template-rows:38px 36px;gap:5px;padding:0 3px}
+ .recap-extra p{font-size:11px}
+ .recap .recap-day .recap-films{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .recap-day .recap-art b{font:800 14px/1 Barlow;left:2px;bottom:2px;padding:3px 4px}
+ .recap-day .recap-film strong{font-size:11px}
+ .recap .recap-venues button{padding:12px 0;gap:7px;grid-template-columns:23px 1fr max-content 17px}
+ .recap .recap-day h3 small,.recap .recap-week h3 small{font-size:12px}
+ .recap-save{font-size:13px;padding-inline:12px}
+}
+@media(max-width:385px){
+ .recap-extra b{font-size:29px}
+ .recap .recap-day .recap-films{gap:5px}
+ #toolbar:has(.recap-save) h2{font-size:17px;letter-spacing:.015em}
+ #toolbar .recap-save{font-size:12px;padding-inline:9px}
+}
