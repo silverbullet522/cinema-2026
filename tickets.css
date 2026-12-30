@@ -374,6 +374,10 @@ dialog.sheet-dialog{width:min(94%,1030px);background:linear-gradient(127deg,#222
 .layout-switch{display:flex;align-items:center;padding:4px;background:#101216;border-radius:10px;gap:4px;border:1px solid var(--line)}
 .layout-switch button{display:flex;align-items:center;justify-content:center;flex:1;gap:7px;color:var(--muted);height:36px;border-radius:6px;font-weight:600;font-size:13px;white-space:nowrap}
 .layout-switch button[aria-pressed=true]{color:var(--gold);background:#ffbf6326}
+.sheet-style{margin-bottom:12px}
+.sheet-style button[aria-pressed=true]{background:#eeece5;color:#201f1c}
+.sheet-style [data-style=album][aria-pressed=true]{background:#f8c876;color:#231b12}
+#edition-url small{color:var(--muted);line-height:1.5}
 .sheet-pane .select{margin-top:12px;font-size:14px}
 .sheet-size{font-size:13px;letter-spacing:.025em;color:#bec3ce;margin:22px 0 12px;text-align:center}
 .sheet-save .primary{width:100%;min-height:45px}
@@ -421,6 +425,9 @@ dialog.sheet-dialog{width:min(94%,1030px);background:linear-gradient(127deg,#222
  .sheet-frame{--view:clamp(180px,calc(87dvh - 378px),472px);--rim:8px;border-radius:7px;overscroll-behavior:auto}
  .sheet-pane section{width:100%;padding:12px 16px 16px}
  .swatches,.album-name{margin-bottom:9px}
+ .sheet-style{margin-bottom:9px}
+ .sheet-view:has(+ section .cover-options:not([hidden])) .sheet-frame{--view:clamp(146px,calc(87dvh - 430px),419px)}
+ .sheet-view:has(+ section .cover-options[hidden]) .sheet-frame{--view:clamp(179px,calc(87dvh - 337px),497px)}
  .swatches button{min-height:38px;font-size:13px;gap:7px}
  .album-name{min-height:37px}
  .album-name input{font-size:16px}

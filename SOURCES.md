@@ -41,6 +41,12 @@
 
 - [名無し](https://eiga.com/movie/104852/)
 
+## 重看场次的日本版海报
+
+- [アベンジャーズ／ドゥームズデイ · 先导版，漫威日本](https://marvel.disney.co.jp/movie/avengers-doomsday/news/20260720_01)
+- スパイダーマン：ブランド・ニュー・デイ · [ScreenX 版](https://eiga.com/movie/102846/gallery/15/) · [IMAX 版](https://eiga.com/movie/102846/gallery/18/)
+- [白鳥とコウモリ · 先导版，松竹](https://movies.shochiku.co.jp/eiga-hakuchotokomori/news/0415info/)
+
 ## 剧照
 
 - [映画.com · スパイダーマン：ブランド・ニュー・デイ](https://eiga.com/movie/102846/gallery/)

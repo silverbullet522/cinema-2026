@@ -53,7 +53,7 @@ function film(row) {
   return out
 }
 function show(row) {
-  shape(row,['id','film','date','start','end','venue','screen','seats','tags'],['ticket'])
+  shape(row,['id','film','date','start','end','venue','screen','seats','tags'],['ticket','ticketPoster'])
   const date = text(row.date,10)
   if (!/^2026-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/.test(date) ||
       new Date(date + 'T00:00:00Z').toISOString().slice(0,10) !== date) invalid()
@@ -66,6 +66,13 @@ function show(row) {
   }
   if (!out.seats.length) invalid()
   if (Object.hasOwn(row,'ticket')) out.ticket = text(row.ticket,80,true)
+  if (Object.hasOwn(row,'ticketPoster')) {
+    const value=text(row.ticketPoster,1200)
+    if(value==='main'||(/^img\/m\d+-(?:teaser|imax|screenx)\.jpg$/.test(value)&&value.startsWith('img/'+out.film+'-')))
+      out.ticketPoster=value
+    else if(value.startsWith('https://'))out.ticketPoster=poster(value)
+    else invalid()
+  }
   return out
 }
 function readRecords(value, fail=invalid) {

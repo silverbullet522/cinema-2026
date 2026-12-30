@@ -1,8 +1,21 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {press,stock,ticketBook} from './tickets.mjs'
+import {press,stock,ticketBook,screeningFilm} from './tickets.mjs'
 const first={id:'first',film:'m01',date:'2026-01-08',start:'19:59',end:'',venue:'Demo',screen:'3',seats:['A'],tags:[]}
 const next={...first,id:'again',date:'2026-01-19',start:'20:00',end:'00:10',seats:['C','D'],tags:['IMAX']}
+test('ticket poster editions follow individual screenings while the film stays unchanged',()=>{
+ const film={id:'m02',poster:'img/m02.webp'}
+ const posters=['s23','s22','s21'].map((id,i)=>screeningFilm(film,{id},i+1).poster)
+ assert.deepEqual(posters,['img/m02-screenx.jpg','img/m02-imax.jpg','img/m02.webp'])
+ assert.equal(screeningFilm(film,{id:'s23'},2).poster,posters[0])
+ assert.equal(screeningFilm(film,{id:'s23',ticketPoster:'main'},1),film)
+ assert.equal(screeningFilm(film,{id:'s21',ticketPoster:posters[1]},3).poster,posters[1])
+ assert.equal(film.poster,'img/m02.webp')
+ for(const id of ['m01','m03']){
+  const f={id,poster:'img/'+id+'.webp'}
+  assert.notEqual(screeningFilm(f,first,1).poster,screeningFilm(f,next,2).poster)
+ }
+})
 test('stamp membership and annual serials are independent of sort order',()=>{
  const morning={...first,id:'morning',film:'other',date:'2026-02-05',start:'05:00'}
  const rows=[next,morning,first]

@@ -86,7 +86,8 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
   if(input.length<2)return
   const ja=language()
   const n=input.length
-  const heading=tr('电影票收藏册','映画半券帖')
+  const heading=tr('拼接票根','チケット連結')
+  const albumName=tr('电影票收藏册','映画半券帖')
   const covers=[['night',tr('午夜蓝','紺碧')],['wine',tr('酒红','葡萄色')],['pine',tr('松绿','常磐色')]]
   const orderLabel=(value,text)=>`<option value="${value}">${text}</option>`
   modal(`<div class="sheet-pane">
@@ -98,12 +99,18 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
       <button class="album-zoom" hidden aria-label="${tr('放大预览','拡大表示')}">${ico('find')}</button>
     </div>
     <section>
-      <div class="overline">CINELOG &nbsp; / &nbsp; TICKET ALBUM</div>
+      <div class="overline">CINELOG &nbsp; / &nbsp; 2026</div>
       <h2 id="modalTitle">${heading}</h2>
+      <div class="layout-switch sheet-style" role="group" aria-label="${tr('拼图样式','スタイル')}">
+        <button data-style="simple" aria-pressed="true">${tr('简约','シンプル')}</button>
+        <button data-style="album" aria-pressed="false">${tr('收藏册','アルバム')}</button>
+      </div>
+      <div class="cover-options" hidden>
       <div class="swatches" role="group" aria-label="${tr('封面颜色','表紙の色')}">
        ${covers.map(([id,label],i)=>`<button data-theme="${id}" aria-pressed="${i===0}"><i aria-hidden="true"></i>${label}</button>`).join('')}
       </div>
-      <label class="album-name"><span>${tr('册名','題名')}</span><input aria-label="${tr('册名','題名')}" type="text" autocomplete="off" maxlength="24" placeholder="${heading}"></label>
+      <label class="album-name"><span>${tr('册名','題名')}</span><input aria-label="${tr('册名','題名')}" type="text" autocomplete="off" maxlength="24" placeholder="${albumName}"></label>
+      </div>
       <div class="layout-switch" role="group" aria-label="${tr('排列方式','レイアウト')}">
         <button data-layout="1" aria-pressed="true">${ico('single',17)}${tr('单列长图','1列')}</button>
         <button data-layout="2" aria-pressed="false">${ico('double',17)}${tr('双列拼图','2列')}</button>
@@ -139,11 +146,13 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
   const status=pane.querySelector('.sheet-size'),download=pane.querySelector('.sheet-save')
   const buttons=[...pane.querySelectorAll('[data-layout]')]
   const coversUI=[...pane.querySelectorAll('[data-theme]')]
+  const styles=[...pane.querySelectorAll('[data-style]')]
+  const coverOptions=pane.querySelector('.cover-options')
   const name=pane.querySelector('.album-name input')
   const select=pane.querySelector('select')
   const process=frame.querySelector('.sheet-progress')
   const progress=process.querySelector('progress')
-  let columns=1,theme='night',controller,src,timer
+  let columns=1,cover='night',controller,src,timer
   const dispose=()=>{
    clearTimeout(timer)
    controller?.abort()
@@ -155,6 +164,9 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
   box.addEventListener('close',dispose,{once:true})
   async function compose(){
    dispose()
+   const simple=coverOptions.hidden
+   const theme=simple?'simple':cover
+   const title=simple?'':name.value.trim()
    const items=[...input]
    if(select.value!=='chosen')items.sort((a,b)=>(+a.serial- +b.serial)*(select.value==='old'?1:-1))
    controller=new AbortController()
@@ -163,7 +175,7 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
    const report=(count,total)=>{
     if(!current())return
     progress.value=count
-    process.querySelector('b').textContent=tr('正在装订','製本中')+'  '+count+' / '+total
+    process.querySelector('b').textContent=(simple?tr('正在拼接','作成中'):tr('正在装订','製本中'))+'  '+count+' / '+total
    }
    const describe=({width,height})=>n+tr(' 张票根','枚')+'  ·  PNG  ·  '+width+' × '+height
    frame.setAttribute('aria-busy','true')
@@ -171,14 +183,14 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
    download.innerHTML=`<button class="primary" disabled>${ico('save')}${tr('保存拼图','画像を保存')}</button>`
    process.hidden=false;report(0,n)
    try{
-    const {renderSheet,sheetSize}=await import('./contact-sheet.mjs?v=6')
+    const {renderSheet,sheetSize}=await import('./contact-sheet.mjs?v=7')
     if(!current())return
-    status.textContent=describe(sheetSize(n,columns))
-    const result=await renderSheet({entries:items,ja,columns,signal,progress:report,theme,title:name.value})
+    status.textContent=describe(sheetSize(n,columns,theme))
+    const result=await renderSheet({entries:items,ja,columns,signal,progress:report,theme,title})
     if(!current())return
     src=URL.createObjectURL(result.blob)
     const preview=new Image()
-    preview.alt=(name.value.trim()||heading)+' · '+n+tr(' 张票根','枚')
+    preview.alt=(simple?heading:(title||albumName))+' · '+n+tr(' 张票根','枚')
     preview.src=src;await preview.decode()
     if(!current())return
     status.textContent=describe(result)
@@ -195,9 +207,16 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
     if(current()){frame.setAttribute('aria-busy','false');process.hidden=true}
    }
   }
+  for(const b of styles)b.onclick=()=>{
+   const simple=b.dataset.style==='simple'
+   if(simple===coverOptions.hidden)return
+   coverOptions.hidden=simple
+   styles.forEach(item=>item.setAttribute('aria-pressed',String(item===b)))
+   compose()
+  }
   for(const b of coversUI)b.onclick=()=>{
-   if(theme===b.dataset.theme)return
-   theme=b.dataset.theme
+   if(cover===b.dataset.theme)return
+   cover=b.dataset.theme
    coversUI.forEach(item=>item.setAttribute('aria-pressed',String(item===b)))
    compose()
   }

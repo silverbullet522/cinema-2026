@@ -112,3 +112,17 @@ test('empty and cancelled exports stop before allocating a canvas',async()=>{
   await assert.rejects(renderSheet({entries:[]}),RangeError)
   await assert.rejects(renderSheet({entries:book.entries(),signal:AbortSignal.abort()}),{name:'AbortError'})
 })
+
+test('minimal collages have equal small margins and no cover or footer area',()=>{
+  for(const count of [2,3,4,39,100])for(const columns of [1,2]){
+    const {left,right,head,foot,gap,gutter,width,height,positions,w,h}=albumLayout(count,columns,undefined,'simple')
+    assert.deepEqual(sheetSize(count,columns,'simple'),{width,height})
+    assert.equal(left,right)
+    assert.equal(head,foot)
+    assert.equal(left,head)
+    assert(head<h*.13 && width*height<=15360000 && height<=16384)
+    assert.equal(gap,gutter)
+    assert.equal(positions.at(-1).y+h+foot,height)
+    if(columns===2&&count%2)assert(Math.abs(2*positions.at(-1).x+w-width)<=1)
+  }
+})

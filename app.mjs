@@ -1,8 +1,8 @@
-import {ticketBook} from './tickets.mjs?v=5'
-import {createPicker} from './stitch.mjs?v=6'
+import {ticketBook,posterOptions} from './tickets.mjs?v=7'
+import {createPicker} from './stitch.mjs?v=7'
 import {recap} from './recap.mjs?v=3'
 import {summarize,formats,minutes,seal,unseal} from './model.mjs?v=3'
-import {desktop,canEdit,latest,publish,openCloud,SyncError} from './sync.mjs?v=4'
+import {desktop,canEdit,latest,publish,openCloud,SyncError} from './sync.mjs?v=7'
 const $=q=>document.querySelector(q)
 const $$=q=>[...document.querySelectorAll(q)]
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -206,10 +206,17 @@ function modal(html,cl=''){
 }
 const safePoster=s=>/^(img\/m\d+\.webp$|https:\/\/)/.test(s)?s:'mark.svg'
 function poster(f,extra=''){
- return `<img src="${esc(safePoster(f.poster))}" alt="${esc(f.ja)} ${tr('日本版海报','日本版ポスター')}" ${extra}>`
+ const src=posterOptions(f.id).some(p=>p.source!=='main'&&p.source===f.poster)?f.poster:safePoster(f.poster)
+ const backup=f.basePoster?`data-backup="${esc(safePoster(f.basePoster))}"`:''
+ return `<img src="${esc(src)}" alt="${esc(f.ja)} ${tr('日本版海报','日本版ポスター')}" referrerpolicy="no-referrer" ${backup} ${extra}>`
 }
 document.addEventListener('error',e=>{
  if(e.target.tagName==='IMG'&&!e.target.src.endsWith('mark.svg')){
+  if(e.target.dataset.backup){
+   e.target.src=e.target.dataset.backup
+   delete e.target.dataset.backup
+   return
+  }
   e.target.src='./mark.svg'
   e.target.classList.add('failed')
  }
@@ -343,8 +350,8 @@ async function keepsake(id){
  const current=()=>box.open&&target.isConnected
  let canvas
  try{
-  const {renderMemento}=await import('./memento.mjs?v=5')
-  const {ticketFilename}=await import('./ticket-pack.mjs?v=5')
+  const {renderMemento}=await import('./memento.mjs?v=7')
+  const {ticketFilename}=await import('./ticket-pack.mjs?v=7')
   if(!current())return
   canvas=await renderMemento({...entry,ja})
   if(!current())return
@@ -357,6 +364,7 @@ async function keepsake(id){
   target.setAttribute('aria-busy','false')
   $('.receive').innerHTML=`<a class="primary" href="${src}" download="${esc(ticketFilename(entry,ja))}">${ico('save',17)}${tr('保存纪念票','チケットを保存')}</a><small>PNG · ${canvas.width} × ${canvas.height}</small>`
   if(canvas.dataset.posterFallback==='true')$('.print-bottom p').textContent=tr('海报未载入，使用胶卷图案。','ポスターの代わりにフィルム柄を使用しています。')
+  if(canvas.dataset.posterFallback==='main')$('.print-bottom p').textContent=tr('本场海报未载入，已使用主海报。','この回のポスターを読み込めないため、メイン画像を使用しました。')
  }catch{
   if(current()){
    target.setAttribute('aria-busy','false')
@@ -364,15 +372,15 @@ async function keepsake(id){
   }
  }finally{if(canvas)canvas.width=canvas.height=0}
 }
-function inspect(id){
+function inspect(id,showId){
  carousel=$$('#results [data-film]').map(b=>b.dataset.film)
  carousel=[...new Set(carousel)]
  if(!carousel.includes(id)||carousel.length<2)carousel=view.catalog.map(f=>f.id)
  rollIndex=carousel.indexOf(id)
- details(id)
+ details(id,showId)
 }
-function details(id){
- const f=film(id)
+function details(id,showId){
+ const f=book?.entry(showId)?.film||film(id)
  if(!f)return
  const shows=db.shows.filter(s=>s.film===id).sort(byDate)
  modal(`<div class="filmModal"><aside><button data-do="zoom" aria-label="${tr('缩放海报','ポスターの拡大・縮小')}">${poster(f)}</button></aside><section><div class="overline">2026 &nbsp; / &nbsp; ${f.count}${tr(' 场','回')}</div>
@@ -413,7 +421,7 @@ async function printCollection(){
   pane.querySelector('[role=status]').textContent=tr('正在印制','印刷中')+'   '+done+' / '+total
  }
  try{
-  const {packTickets}=await import('./ticket-pack.mjs?v=5')
+  const {packTickets}=await import('./ticket-pack.mjs?v=7')
   const zip=await packTickets({entries,ja,progress,signal:signal.signal})
   if(!box.open||!pane.isConnected)return
   const src=URL.createObjectURL(zip)
@@ -681,8 +689,11 @@ function edit(id){
  ${field(tr('日本官网片名','公式の作品名'),'ja',f.ja,'maxlength="160"')}
  <label>${tr('日版海报路径或 HTTPS 图片网址','ポスターのパスまたは HTTPS 画像 URL')}<input name="poster" value="${esc(f.poster)}" maxlength="1200" placeholder="https://…"></label>
  ${ja?'':`<label class="check"><input type="checkbox" name="provisional" ${f.provisional?'checked':''}>中文片名为暂译</label>`}
- ${row&&f.count>1?`<small>${tr('修改片名或海报会同步到同一部电影的所有场次。','作品名とポスターの変更は同じ作品の全記録に反映されます。')}</small>`:''}
+ ${row&&f.count>1?`<small>${tr('以上是电影墙的共用资料。只换这张票的海报，请在下方选择。','ここまでは作品の共通情報です。この回のポスターは下で変更できます。')}</small>`:''}
  </div>
+ <label>${tr('本场票根海报','この回のポスター')}<select name="edition"></select></label>
+ <label id="edition-url" hidden>${tr('本场海报的公开 HTTPS 图片网址','公開ポスターの HTTPS 画像 URL')}<input name="artwork" type="url" maxlength="1200" placeholder="https://…" disabled>
+ <small>${tr('请使用可公开访问、允许跨域导出的竖版图片。','外部利用（CORS）に対応した公開の縦長画像を指定してください。')}</small></label>
  ${field(tr('观影日期（日本时间）','鑑賞日（日本時間）'),'date',row?.date,'min="2026-01-01" max="2026-12-31"','date')}
  <div class="pair">${field(tr('开始','開始'),'start',row?.start,'','time')}${field(tr('结束（选填）','終了（任意）'),'end',row?.end,'','time').replace(' required','')}</div>
  ${field(tr('影院','映画館'),'venue',row?.venue,'list="venues" maxlength="90"')}<datalist id="venues">${opts(venues,'')}</datalist>
@@ -693,9 +704,28 @@ function edit(id){
  <div class="actions"><button type="button" data-do="close" class="secondary">${tr('取消','キャンセル')}</button><button type="submit" class="primary">${tr('保存','保存')}</button></div>
  </form></div>`,'editor')
  const form=$('#editform')
+ const {edition,artwork}=form.elements
+ const labels={main:tr('电影墙主海报','メインポスター'),teaser:tr('先导海报','ティザーポスター'),screenx:'ScreenX',imax:'IMAX'}
+ function showURL(){
+  const custom=edition.value==='custom'
+  $('#edition-url').hidden=!custom
+  artwork.disabled=!custom
+  artwork.required=custom
+ }
+ function listEditions(id){
+  const current=row?.ticketPoster||''
+  const custom=current.startsWith('https://')
+  const choices=posterOptions(id).map(p=>[p.source,labels[p.key]])
+  edition.innerHTML=opts([['',tr('自动匹配','自動選択')],...choices,['custom',tr('指定其他图片…','画像 URL を指定…')]],custom?'custom':current)
+  artwork.value=custom?current:''
+  showURL()
+ }
+ listEditions(row?.film)
+ edition.onchange=showURL
  if(!row)form.elements.pick.onchange=e=>{
   $('#filmFields').hidden=!!e.target.value
   for(const i of $$('#filmFields input'))i.disabled=!!e.target.value
+  listEditions(e.target.value)
  }
  form.onsubmit=async e=>{
   e.preventDefault()
@@ -718,8 +748,12 @@ function edit(id){
   const item={id:row?.id||crypto.randomUUID(),film:movieId,date:data.date,start:data.start,end:data.end,venue:data.venue.trim(),screen:data.screen.trim(),seats,tags:split(data.tags).map(canonical),ticket:data.ticket.trim()}
   if(item.end&&!minutes(item))return err(tr('请检查开始和结束时间。','開始・終了時刻を確認してください。'))
   if(next.shows.some(s=>s.id!==item.id&&s.date===item.date&&s.start===item.start&&s.venue===item.venue&&s.screen===item.screen))return err(tr('这个场次已存在，请在原场次中追加座位。','同じ上映回があります。既存の記録に座席を追加してください。'))
-  if(row)Object.assign(next.shows.find(s=>s.id===id),item)
+  const chosen=data.edition==='custom'?data.artwork.trim():data.edition
+  if(chosen)item.ticketPoster=chosen
+  if(row)next.shows[next.shows.findIndex(s=>s.id===id)]=item
   else next.shows.push(item)
+  try{openCloud({version:2,...next})}
+  catch{return err(tr('请检查海报网址和场次资料，请勿填写带有密钥的网址。','ポスター URL と鑑賞情報を確認してください。認証情報を含む URL は使用できません。'))}
   await commit(next,tr('场次已保存','保存しました'))
  }
 }
@@ -742,7 +776,7 @@ document.addEventListener('click',e=>{
  if(!b||!view)return
  const d=b.dataset,a=d.do
  if(d.page)changePage(d.page)
- if(d.film)inspect(d.film)
+ if(d.film)inspect(d.film,b.closest('[data-show]')?.dataset.show)
  if(a==='back'||a==='forward')step(a==='back'?-1:1)
  if(a==='zoom')box.classList.toggle('enlarge')
  if(a==='random')shuffle()

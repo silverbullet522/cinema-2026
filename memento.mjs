@@ -13,8 +13,12 @@ const formatNames={
 }
 const details='800 116px Barlow,'+sans
 
-async function loadPhoto(src,timeout){
+async function loadPhoto(src,timeout,external=false){
   const image=new Image()
+  if(external){
+    image.crossOrigin='anonymous'
+    image.referrerPolicy='no-referrer'
+  }
   let timer
   try{
     const loaded=new Promise(resolve=>{
@@ -31,9 +35,11 @@ async function loadPhoto(src,timeout){
   finally{clearTimeout(timer);image.onload=image.onerror=null}
 }
 
-async function artwork(path){
-  // No remote posters, even those that would allow CORS.
-  if(!/^img\/m[0-9]+\.webp$/.test(path))return null
+async function artwork(path,explicit=false){
+  // Only a poster explicitly selected for this screening may be fetched
+  // off-site for export. Anonymous CORS keeps the canvas readable.
+  if(explicit&&/^https:\/\//.test(path))return loadPhoto(path,8500,true)
+  if(!/^img\/m(?:[0-9]+\.webp|[0-9]+-(?:teaser|imax|screenx)\.jpg)$/.test(path))return null
   const src=new URL(path,location.href)
   if(src.origin!==location.origin)return null
   const photo=await loadPhoto(src.href,18000) || await loadPhoto(src.href,30000)
@@ -276,15 +282,18 @@ function stub(c,p,ja,show,serial,random){
 }
 
 export async function renderMemento({film,show,serial,watch,ja=false,paper='#ffe1ab',ink='#312117'}){
-  const picture=artwork(film.poster)
+  const picture=artwork(film.poster,film.poster===show.ticketPoster)
   if(document.fonts)await Promise.allSettled([
     document.fonts.load(print,'CINELOG 01'),document.fonts.load(slant,'2026'),
     document.fonts.load(ja?jp:cn,ja?'鑑賞済':'已观影')
   ])
-  const photo=await picture
+  let photo=await picture
+  const missingEdition=!photo&&!!film.basePoster
+  if(missingEdition)photo=await artwork(film.basePoster)
   const canvas=document.createElement('canvas')
   canvas.width=W;canvas.height=H
   if(!photo && canvas.dataset)canvas.dataset.posterFallback='true'
+  else if(missingEdition && canvas.dataset)canvas.dataset.posterFallback='main'
   const c=canvas.getContext('2d')
   if(!c)throw Error('Canvas unavailable')
   c.imageSmoothingEnabled=true
@@ -293,7 +302,7 @@ export async function renderMemento({film,show,serial,watch,ja=false,paper='#ffe
   for(const ch of film.id+serial)seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0
   const random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
   const p=pen(c,ink)
-  const posterW=photo?Math.round(H*photo.naturalWidth/photo.naturalHeight):724
+  const posterW=photo?Math.min(770,Math.round(H*photo.naturalWidth/photo.naturalHeight)):724
   const x=posterW+86,w=tear-x-86
   c.save()
   c.beginPath()
@@ -301,7 +310,10 @@ export async function renderMemento({film,show,serial,watch,ja=false,paper='#ffe
   else c.rect(0,0,W,H)
   c.clip()
   paperStock(c,paper,ink,random)
-  if(photo)c.drawImage(photo,0,0,posterW,H)
+  if(photo&&H*photo.naturalWidth/photo.naturalHeight>770){
+    const srcW=posterW*photo.naturalHeight/H
+    c.drawImage(photo,(photo.naturalWidth-srcW)/2,0,srcW,photo.naturalHeight,0,0,posterW,H)
+  }else if(photo)c.drawImage(photo,0,0,posterW,H)
   else{
     c.fillStyle=ink
     c.fillRect(0,0,posterW,H)

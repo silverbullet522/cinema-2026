@@ -1,7 +1,7 @@
 import {postmark} from './postmarks.mjs?v=4'
 import {formats} from './model.mjs?v=3'
 
-// The palette follows the poster. It never depends on the private screening.
+// Each film keeps the same paper colour across its different poster editions.
 const stocks=[
   ['#ffe1ae','#39250f','#ae471e'],
   ['#cfe3de','#152f31','#22726c'],
@@ -34,6 +34,25 @@ export function press(shows){
  })
  return prints
 }
+// Pin the original screenings to the appropriate editions. Adding an earlier
+// visit later must not move the ScreenX poster to a different showing.
+const editions={
+ m01:[['main','s04'],['teaser','s01']],
+ m02:[['screenx','s23'],['imax','s22'],['main','s21']],
+ m03:[['main','s18'],['teaser','s17']]
+}
+export function posterOptions(id){
+ const choices=Object.hasOwn(editions,id)?editions[id]:[['main']]
+ return choices.map(([key,screening])=>({
+  key,screening,source:key==='main'?'main':`img/${id}-${key}.jpg`
+ }))
+}
+export function screeningFilm(f,show,watch){
+ const choices=posterOptions(f.id)
+ const choice=choices.find(e=>e.screening===show.id)||choices[(watch-1)%choices.length]
+ const source=show.ticketPoster||choice.source
+ return source==='main'||source===f.poster?f:{...f,poster:source,basePoster:f.poster}
+}
 export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,mini,term,esc}){
  const records=press(shows)
  const byId=new Map(shows.map(s=>[s.id,s]))
@@ -41,7 +60,7 @@ export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,m
   const show=byId.get(id)
   if(!show)return
   const {watch,serial}=records.get(id)
-  return {film:film(show.film),show,serial,watch,...stock(show.film)}
+  return {film:screeningFilm(film(show.film),show,watch),show,serial,watch,...stock(show.film)}
  }
  const entries=()=>Array.from(records.keys(),entry)
  const seals=[
@@ -71,8 +90,8 @@ export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,m
  }
  const seat=s=>s.seats.map(code=>'<span>'+esc(code)+'</span>').join(' / ')
  function card(s,active){
-  const f=film(s.film)
   const {serial,watch,seals:m}=records.get(s.id)
+  const f=screeningFilm(film(s.film),s,watch)
   const key=active||['duo','repeat','night','special','standard'].find(k=>m.includes(k))
   const weekday=new Date(s.date+'T00:00:00Z').getUTCDay()
   const day=ja?'日月火水木金土'[weekday]:'周'+'日一二三四五六'[weekday]

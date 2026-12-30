@@ -19,6 +19,20 @@ const sha = version => String(version).repeat(40)
 const encoded = value => Buffer.from(JSON.stringify(value)).toString('base64')
 const response = (data,version=1) => Response.json({sha:sha(version),content:encoded(data)})
 
+test('an optional screening poster syncs independently of movie artwork and other visits',()=>{
+  const ticketPoster='https://example.org/special-art.jpg'
+  const local={...base,shows:[{...first,ticketPoster},second]}
+  const updated=merge(base,local,changed)
+  assert.equal(updated.shows[0].ticketPoster,ticketPoster)
+  assert.deepEqual(updated.shows[0].seats,['Z99'])
+  assert.deepEqual(updated.shows[1],second)
+  assert.deepEqual(updated.films,base.films)
+  for(const invalidArt of ['file:///photo.jpg','https://user:pass@example.org/','https://example.org/?token=abc','img/m01-teaser.jpg']){
+    const bad=archive({...base,shows:[{...first,ticketPoster:invalidArt}]})
+    assert.throws(()=>openCloud(bad),expectedError('invalid'))
+  }
+})
+
 test('public records are copied, including optional values and unknown end times',()=>{
   const data = archive({...base,films:[{...film,zh:'',provisional:true,poster:'img/m002.webp'}]})
   const records = openCloud(data)
