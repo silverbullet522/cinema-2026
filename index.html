@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d0e10">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; connect-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>映记 · 2026 观影手记</title>
+<meta name="description" content="2026 年的电影收藏。浏览日本版海报、双语片名和年度观影统计。">
+<link rel="icon" href="./mark.svg">
+<link rel="preload" as="image" href="./img/cover0.webp">
+<link rel="preload" as="font" href="./fonts/barlow.woff2" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<header><div class="wrap nav">
+<button id="logo" aria-label="映记首页"><img src="mark.svg" alt="" width="38" height="36"><span>映记</span><small>CINELOG</small></button>
+<nav aria-label="页面"><button data-page="wall" aria-current="page">电影墙</button><button data-page="year">年度统计</button><button data-page="diary" hidden>场次记录</button></nav>
+<button id="access">私密入口</button>
+</div></header>
+<main>
+<section id="hero">
+<div class="frame"><img id="still" fetchpriority="high" src="img/cover0.webp" alt=""></div>
+<div class="wrap splash">
+<div class="kicker"><i></i> MY YEAR IN CINEMA</div>
+<h1><em>2026</em> 观影手记</h1>
+<div class="metrics" id="metrics"></div>
+<div class="slider"><div class="caption" id="caption"></div><div class="orbit" id="orbit"></div></div>
+</div>
+</section>
+<div class="wrap" id="area">
+<div id="banner" hidden></div>
+<div id="toolbar"></div>
+<div id="filters"></div>
+<div id="results"><p role="status">正在整理片单…</p></div>
+<noscript>请启用 JavaScript 后查看片单。</noscript>
+</div></main>
+<footer class="wrap"><span>映记 &nbsp; / &nbsp; CINELOG &nbsp; 2026</span><button id="top">回到顶部 ↑</button></footer>
+<dialog id="dialog" aria-labelledby="modalTitle"></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
