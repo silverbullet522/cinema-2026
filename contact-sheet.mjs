@@ -37,7 +37,10 @@ export function albumLayout(count, columns=1, limit=limits[0], theme='classic', 
     const foot=plain?margin:units(cols===1?388:540)
     const width = left+cols*w+(cols-1)*gutter+right
     const height = head+rows*h+(rows-1)*gap+foot
-    if (width*height <= limit.pixels && width <= maxWidth && height <= maxHeight) {
+    // Size simple portrait tickets for a full page, then vertically centre
+    // only the printed rows. Short pages keep both the stagger and shadow room.
+    const fitHeight = compact ? height+(4-count)*(h+gap) : height
+    if (width*fitHeight <= limit.pixels && width <= maxWidth && fitHeight <= maxHeight) {
       best = {width,height,w,h,gap,cols,left,right,gutter,head,foot}
       lo = w+1
     } else hi = w-1
@@ -48,13 +51,13 @@ export function albumLayout(count, columns=1, limit=limits[0], theme='classic', 
     const left=best.left+dx
     // Keep the album lettering at its design scale. Centre short batches
     // between the cover and footer without leaving empty ticket slots.
-    const offset=compact && count===4 ? Math.round(maxWidth*.044) : 0
+    const offset=compact ? Math.round(maxWidth*.044) : 0
     const positions=Array.from({length:count},(_,i)=>({
       x:left+(i%2?offset:-offset),
       y:best.head+dy+i*(best.h+best.gap)
     }))
     return {...best,width:maxWidth,height:maxHeight,left:left-offset,
-      right:maxWidth-left-best.w-offset,positions}
+      right:maxWidth-best.w-Math.max(...positions.map(p=>p.x)),positions}
   }
   const {left,right,head,width,w,h,gap,gutter}=best
   const positions=Array.from({length:count},(_,i)=>({

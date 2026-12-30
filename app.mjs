@@ -1,6 +1,6 @@
 import {year,archiveFile,draftKey,posterFile,posterPart,yearLink} from './edition.mjs?v=18'
 import {ticketBook,posterOptions,ticketTexture,texturePicker,bindTexture,annualPapers} from './tickets.mjs?v=18'
-import {createPicker} from './stitch.mjs?v=19'
+import {createPicker} from './stitch.mjs?v=20'
 import {recap,annualReview} from './recap.mjs?v=18'
 import {summarize,formats,minutes,seal,unseal} from './model.mjs?v=18'
 import {desktop,canEdit,latest,publish,openCloud,SyncError} from './sync.mjs?v=18'

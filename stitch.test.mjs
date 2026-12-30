@@ -248,6 +248,29 @@ test('portrait sheets keep four undistorted tickets and centre the final partial
   assert.throws(()=>albumLayout(5,1,undefined,'simple',true),RangeError)
 })
 
+test('partial simple portrait pages keep the full-page stagger starting on the left',async t=>{
+  const draw=await sheetRecorder(t)
+  for(const limit of [undefined,{edge:2048,ticket:1340,pixels:2400000}]){
+    const full=albumLayout(4,1,limit,'simple',true)
+    for(const count of [1,2,3]){
+      const {positions,w,h,gap,width,height,left,right}=albumLayout(count,1,limit,'simple',true)
+      assert.deepEqual([w,h,gap],[full.w,full.h,full.gap])
+      assert.deepEqual(positions.map(p=>p.x),full.positions.slice(0,count).map(p=>p.x))
+      assert.ok(Math.abs(positions[0].y-(height-positions.at(-1).y-h))<=1)
+      assert.equal(left,Math.min(...positions.map(p=>p.x)))
+      assert.equal(right,width-w-Math.max(...positions.map(p=>p.x)))
+      for(const [i,{x}] of positions.entries()){
+        assert.ok(i%2 ? x+w/2>width/2 : x+w/2<width/2)
+      }
+      if(!limit){
+        const entries=book.entries().slice(0,count)
+        const ctx=await draw({entries,portrait:true,theme:'simple'})
+        assert.deepEqual(ctx.draws.map(d=>d.rect),positions.map(({x,y})=>[x,y,w,h]))
+      }
+    }
+  }
+})
+
 test('simple portrait leaves room for shadows with tighter margins than the long strip',()=>{
   const {positions,w,h,height,gap}=albumLayout(4,1,undefined,'simple',true)
   const top=positions[0].y
