@@ -8,12 +8,13 @@ export function formats(tags) {
     else if (s.includes("SCREENX")) keys.add("ScreenX")
     else if (/DOLBY|ATMOS/.test(s)) keys.add("Dolby")
     else if (s.includes("4K")) keys.add("4K")
-    else if (/先行|提前|首映|特别|应援/.test(s)) keys.add("特别场")
+    else if (/先行|提前|首映|特别|特別|应援|応援/.test(s)) keys.add("特别场")
     else if (/BESTIA|INFINITY VISION|3D|MX4D/.test(s)) keys.add("其他制式")
   }
   return [...keys]
 }
 export function minutes(row) {
+  if(!row.end)return 0
   const toMin = t => Number(t.slice(0,2))*60+Number(t.slice(-2))
   return (toMin(row.end)-toMin(row.start)+1440)%1440
 }
@@ -35,7 +36,7 @@ export function summarize({films,shows}) {
     const labels=new Set(rows.flatMap(x=>formats(x.tags)))
     return {id,zh,ja,poster,provisional:!!provisional,count:rows.length,formats:[...labels].sort()}
   }).filter(f=>f.count)
-  return {catalog,summary:{months,tickets,together,duration,special,byFormat,count:shows.length,venues:new Set(shows.map(s=>s.venue)).size}}
+  return {catalog,summary:{months,tickets,together,duration,unknown:shows.filter(s=>!s.end).length,special,byFormat,count:shows.length,venues:new Set(shows.map(s=>s.venue)).size}}
 }
 const un64=x=>Uint8Array.from(atob(x.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
 export function b64(bytes) {

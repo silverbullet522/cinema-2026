@@ -5,20 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0d0e10">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; connect-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; connect-src 'self' https://api.github.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>映记 · 2026 观影手记</title>
 <meta name="description" content="2026 年的电影收藏。浏览日本版海报、双语片名和年度观影统计。">
 <link rel="icon" href="./mark.svg">
 <link rel="preload" as="image" href="./img/cover0.webp">
 <link rel="preload" as="font" href="./fonts/barlow.woff2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./style.css">
-<script type="module" src="./app.mjs"></script>
+<link rel="stylesheet" href="./style.css?v=2">
+<script type="module" src="./app.mjs?v=2"></script>
 </head>
 <body>
 <header><div class="wrap nav">
 <button id="logo" aria-label="映记首页"><img src="mark.svg" alt="" width="38" height="36"><span>映记</span><small>CINELOG</small></button>
 <nav aria-label="页面"><button data-page="wall" aria-current="page">电影墙</button><button data-page="year">年度统计</button><button data-page="diary" hidden>场次记录</button></nav>
-<button id="access">私密入口</button>
+<div class="tools"><button id="language" lang="ja">日本語</button><button id="access">私密入口</button></div>
 </div></header>
 <main>
 <section id="hero">
