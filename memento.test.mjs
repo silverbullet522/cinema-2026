@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {renderMemento} from './memento.mjs'
+import {renderMemento,posterHue} from './memento.mjs'
 import {summarize} from './model.mjs'
 import {press,screeningFilm,stock} from './tickets.mjs'
 
@@ -58,15 +58,17 @@ function mockBrowser(t){
 // Ignore line breaks, punctuation and half-width/full-width differences.
 const compact=s=>s.normalize('NFKC').replace(/[^\p{L}\p{N}]/gu,'').toUpperCase()
 const digits=s=>s.normalize('NFKC').replace(/\D/g,'')
-async function checkTicket(text,film,show,ja){
+async function checkTicket(text,film,show,ja,texture){
   const {watch,serial}=index.get(show.id)
   const context=show.id+' '+(ja?'ja':'zh')
   text.length=0
-  const canvas=await renderMemento({film,show,watch,serial,ja,...stock(film.id)})
+  const canvas=await renderMemento({film,show,watch,serial,ja,texture,...stock(film.id)})
   assert.deepEqual([canvas.width,canvas.height],[2680,1024],context)
   const printed=compact(text.join(''))
   const numbers=digits(text.join(''))
-  assert.doesNotMatch(printed,/CINELOG|SOUVENIR|[纪紀記]念[票券]/u,context)
+  assert.equal(printed.match(/CINELOG/g)?.length,film.poster?2:3,context)
+  assert.ok(printed.includes('CINEMAJOURNALCINELOG'),context)
+  assert.ok(printed.includes(ja?'SOUVENIR鑑賞記念券':'SOUVENIR观影纪念票'),context)
   const title=ja?film.ja:(film.zh||film.ja)
   for(const value of [title,show.venue,...show.seats]){
     assert.ok(printed.includes(compact(value)),context+' missing '+value)
@@ -95,10 +97,19 @@ for(const ja of [false,true]){
       await checkTicket(text,screeningFilm(film,show,index.get(show.id).watch),show,ja)
     }
   })
-  test(lang+' posterless ticket keeps details without a branded fallback',async t=>{
+  test(lang+' posterless ticket keeps details with the CINELOG fallback',async t=>{
     const text=mockBrowser(t)
     const show={...archive.shows[0],screen:'THEATER 42（別館）',seats:['A-1','B-25','K-42']}
     const film={...catalog.find(f=>f.id===show.film),poster:''}
-    await checkTicket(text,film,show,ja)
+    for(const texture of ['original','washi','linen','kraft'])await checkTicket(text,film,show,ja,texture)
   })
 }
+
+test('paper sampling follows the current artwork and ignores monochrome or transparent pixels',()=>{
+  const grey=[183,183,183,255,12,9,0,255,250,12,1,0]
+  assert.equal(posterHue(grey),null)
+  assert.equal(posterHue([...grey,230,35,35,255]),0)
+  assert.equal(posterHue([...grey,12,162,162,255]),180)
+  assert.equal(posterHue([...grey,30,30,156,255]),240)
+  assert.equal(posterHue([244,194,161,255,214,162,118,255,11,117,117,255]),180)
+})

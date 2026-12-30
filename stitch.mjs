@@ -1,3 +1,5 @@
+import {ticketTexture,texturePicker,bindTexture} from './tickets.mjs?v=13'
+
 const monthKey=entry=>entry.show.date.slice(0,7)
 const monthLabel=key=>key.slice(0,4)+'年'+Number(key.slice(5))+'月'
 
@@ -114,6 +116,8 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
  function preview(input,byMonth=false){
   if(input.length<(byMonth?1:2))return
   const ja=language()
+  let background='warm'
+  try{if(localStorage.getItem('cinelog-sheet-background')==='black')background='black'}catch{}
   const n=input.length
   const heading=tr('拼接票根','チケット連結')
   const albumName=tr('电影票收藏册','映画半券帖')
@@ -131,9 +135,15 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
       <div class="overline">2026 &nbsp; / &nbsp; ${byMonth?tr("按月导出","月別に保存"):tr("观影票根","映画半券")}</div>
       <h2 id="modalTitle">${heading}</h2>
       <div class="layout-switch sheet-style" role="group" aria-label="${tr('拼图样式','スタイル')}">
-        <button data-style="classic" aria-pressed="true">${tr('经典','クラシック')}</button>
-        <button data-style="simple" aria-pressed="false">${tr('简约','シンプル')}</button>
+        <button data-style="classic" aria-pressed="false">${tr('经典','クラシック')}</button>
+        <button data-style="simple" aria-pressed="true">${tr('简约','シンプル')}</button>
         <button data-style="album" aria-pressed="false">${tr('收藏册','アルバム')}</button>
+      </div>
+${texturePicker(tr)}
+      <div class="sheet-backdrop" role="group" aria-label="${tr('拼接背景','背景色')}">
+        <span>${tr('拼接背景','背景色')}</span>
+        <button data-backdrop="warm" aria-pressed="${background==='warm'}"><i aria-hidden="true"></i>${tr('暖白','生成り')}</button>
+        <button data-backdrop="black" aria-pressed="${background==='black'}"><i aria-hidden="true"></i>${tr('黑色','ブラック')}</button>
       </div>
       <div class="cover-options" hidden>
       <div class="swatches" role="group" aria-label="${tr('封面颜色','表紙の色')}">
@@ -192,16 +202,18 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
   const buttons=[...pane.querySelectorAll('[data-layout]')]
   const coversUI=[...pane.querySelectorAll('[data-theme]')]
   const styles=[...pane.querySelectorAll('[data-style]')]
+  const backdrop=pane.querySelector('.sheet-backdrop')
+  const tones=backdrop.querySelectorAll('[data-backdrop]')
   const coverOptions=pane.querySelector('.cover-options')
   const name=pane.querySelector('.album-name input')
   const [select,quantity]=pane.querySelectorAll('select')
   if(byMonth){select.value='old';quantity.value='month'}
   const pager=pane.querySelector('.sheet-pager')
   const [prev,next]=pager.querySelectorAll('button')
-  const controls=pane.querySelectorAll('.layout-switch,.cover-options,section>.select,.batch-size')
+  const controls=pane.querySelectorAll('.layout-switch,.ticket-paper,.sheet-backdrop,.cover-options,section>.select,.batch-size')
   const process=frame.querySelector('.sheet-progress')
   const progress=process.querySelector('progress')
-  let columns=1,style='classic',cover='night',controller,src,timer,page=0,zipSrc
+  let columns=1,style='simple',cover='night',controller,src,timer,page=0,zipSrc
   const dispose=()=>{
    clearTimeout(timer)
    controller?.abort()
@@ -234,7 +246,8 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
    const report=(count,total)=>{
     if(!current())return
     progress.max=total;progress.value=count
-    process.querySelector('b').textContent=(album?tr('正在装订','製本中'):tr('正在拼接','作成中'))+'  '+count+' / '+total
+    process.querySelector('b').textContent=count===total?tr('正在生成 PNG','PNG に変換中'):
+     (album?tr('正在装订','製本中'):tr('正在拼接','作成中'))+'  '+count+' / '+total
    }
    const describe=({width,height})=>period+items.length+tr(' 张票根','枚')+'  ·  PNG  ·  '+width+' × '+height
    frame.setAttribute('aria-busy','true')
@@ -243,18 +256,20 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
    process.hidden=false;report(0,items.length)
    try{
     const [{renderSheet,sheetSize},{timeStamp,packSheets}]=await Promise.all([
-     import('./contact-sheet.mjs?v=12'),import('./ticket-pack.mjs?v=12')
+     import('./contact-sheet.mjs?v=13'),import('./ticket-pack.mjs?v=13')
     ])
     if(!current())return
     status.textContent=describe(sheetSize(items.length,columns,theme))
-    const settings={ja,columns,signal,theme,title}
+    const settings={ja,columns,signal,theme,title,background,texture:ticketTexture()}
     const result=await renderSheet({...settings,entries:items,progress:report})
     if(!current())return
     src=URL.createObjectURL(result.blob)
     const preview=new Image()
     preview.alt=(album?(title||albumName):heading)+' · '+period+items.length+tr(' 张票根','枚')
-    preview.src=src;await preview.decode()
-    if(!current())return
+    // The PNG is ready. A background tab can defer decoding for display,
+    // so don't hold up saving this file or rendering the rest of the batch.
+    preview.decoding='async'
+    preview.src=src
     status.textContent=describe(result)
     surface.classList.toggle('fit-album',result.height/result.width<2.05)
     surface.append(preview)
@@ -319,9 +334,18 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
     if(current()){frame.setAttribute('aria-busy','false');process.hidden=true}
    }
   }
+  bindTexture(pane,compose)
+  for(const b of tones)b.onclick=()=>{
+   if(background===b.dataset.backdrop)return
+   background=b.dataset.backdrop
+   try{localStorage.setItem('cinelog-sheet-background',background)}catch{}
+   for(const item of tones)item.setAttribute('aria-pressed',String(item===b))
+   compose()
+  }
   for(const b of styles)b.onclick=()=>{
    if(style===b.dataset.style)return
    style=b.dataset.style
+   backdrop.hidden=style==='album'
    coverOptions.hidden=style!=='album'
    styles.forEach(item=>item.setAttribute('aria-pressed',String(item===b)))
    compose()

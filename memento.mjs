@@ -43,7 +43,7 @@ async function artwork(path,explicit=false){
   const src=new URL(path,location.href)
   if(src.origin!==location.origin)return null
   const photo=await loadPhoto(src.href,18000) || await loadPhoto(src.href,30000)
-  if(!photo)console.warn('Using the screening number after two failed poster loads:',path)
+  if(!photo)console.warn('Using CINELOG artwork after two failed poster loads:',path)
   return photo
 }
 
@@ -75,6 +75,153 @@ function paperStock(c,paper,ink,random){
   c.fillStyle=ink
   c.globalAlpha=.048
   c.fillRect(tear,0,W-tear,H)
+  c.restore()
+}
+
+// Use the poster that actually printed for this visit, including alternate
+// editions. Weight colour accents above broad areas of near-neutral tones.
+export function posterHue(rgba){
+  const scores=new Float64Array(36)
+  for(let i=0;i<rgba.length;i+=4){
+    const r=rgba[i],g=rgba[i+1],b=rgba[i+2]
+    const high=Math.max(r,g,b),span=high-Math.min(r,g,b)
+    if(rgba[i+3]<128||high<38||span<17)continue
+    const hue=((high===r?(g-b)/span:high===g?2+(b-r)/span:4+(r-g)/span)*60+360)%360
+    const saturation=span/high
+    // Reduce the bias towards peach on portrait posters, while keeping
+    // saturated reds, yellows and oranges in the running.
+    const weight=hue>6&&hue<39&&saturation<.83 ? .18 : 1
+    const amount=weight*span*saturation
+    const bin=Math.round(hue/10)%36
+    scores[bin]+=amount
+    scores[(bin+1)%36]+=.48*amount
+    scores[(bin+35)%36]+=.48*amount
+  }
+  const peak=Math.max(...scores)
+  if(!peak)return null
+  const k=scores.indexOf(peak)
+  const before=scores[(k+35)%36],after=scores[(k+1)%36]
+  return (360+10*(k+(after-before)/(peak+before+after)))%360
+}
+
+// Each hue range has a warm, translucent fibre wash, a deeper, cooler
+// woven stock and a matched dark ink. Neutral posters keep the film colour.
+const tints=[
+  // hue limit, washi, linen, ink
+  [  8,'#f8d8cf','#e4b6b1','#451d23'],
+  [ 23,'#f9dec7','#edbea3','#452216'],
+  [ 37,'#f9e2bf','#eac293','#432911'],
+  [ 52,'#fbebbb','#e9d192','#3d3013'],
+  [ 82,'#f1edc6','#d9d39e','#343419'],
+  [139,'#e1edd1','#bad4ad','#243820'],
+  [166,'#d2eddb','#a9d2be','#14372c'],
+  [193,'#d0eae5','#a5cecd','#123137'],
+  [205,'#d5e9f3','#aacbdf','#142f44'],
+  [222,'#dbe5f7','#b2c6e5','#182947'],
+  [250,'#e2e1f6','#bcbfe2','#232744'],
+  [288,'#ece0f7','#ceb9e2','#352049'],
+  [323,'#f4deef','#dfb8d5','#3c203b'],
+  [352,'#f9dce4','#e8b6c6','#441d32'],
+  [360,'#f8d8cf','#e4b6b1','#451d23']
+]
+function posterTint(photo,kind){
+  if(!photo)return
+  const sample=document.createElement('canvas')
+  sample.width=64;sample.height=90
+  const ctx=sample.getContext('2d',{willReadFrequently:true})
+  if(!ctx)return
+  try{
+    ctx.drawImage(photo,0,0,sample.width,sample.height)
+    const hue=posterHue(ctx.getImageData(0,0,sample.width,sample.height).data)
+    if(hue==null)return
+    const [,washi,linen,ink]=tints.find(([limit])=>hue<limit)
+    return {paper:kind==='washi'?washi:linen,ink}
+  }catch{
+    // A restricted canvas can still use the existing stock for this film.
+    return
+  }finally{
+    sample.width=sample.height=0
+  }
+}
+
+// Cache the seamless relief under the ink and shift it for each impression.
+const tiles=new Map()
+function paperTile(kind){
+  if(tiles.has(kind))return tiles.get(kind)
+  let seed=53071
+  function rand(){
+    seed=(Math.imul(1664525,seed)+1013904223)>>>0
+    return seed/4294967296
+  }
+  const side=768
+  const tile=document.createElement('canvas')
+  tile.width=tile.height=side
+  const c=tile.getContext('2d')
+  const pixels=c.createImageData(side,side)
+  // Bilinear interpolation wraps the low-frequency pulp at all four edges.
+  function field(nx,ny){
+    const a=Float32Array.from({length:nx*ny},()=>rand()-.5)
+    return (x,y)=>{
+      const px=x*nx/side,py=y*ny/side
+      const i=Math.floor(px),j=Math.floor(py),f=px-i,t=py-j
+      const row=j*nx,next=(j+1)%ny*nx,k=(i+1)%nx
+      return (a[row+i]*(1-f)+a[row+k]*f)*(1-t)+(a[next+i]*(1-f)+a[next+k]*f)*t
+    }
+  }
+  const woven=kind==='linen',kraft=kind==='kraft'
+  const cloud=field(8,7),pulp=field(54,kraft?144:49),grain=field(176,278)
+  const tau=Math.PI*2
+  for(let y=0,i=0;y<side;y++){
+    for(let x=0;x<side;x++,i+=4){
+      const a=cloud(x,y),b=pulp(x,y)
+      let v=17*a+19*b+grain(x,y)*25+(rand()+rand()-1)*15
+      if(woven){
+        const u=tau*(x+.65*a)/8,w=tau*(y+.7*b)/8
+        const over=Math.cos(u/2)*Math.cos(w/2)
+        v=v*.6+17*((1+over)*Math.sin(u)+(1-over)*Math.sin(w))
+      }else if(kraft){
+        v=v*1.35+Math.sin(y*tau/24)*4
+        if(rand()<.012)v-=rand()*94
+      }
+      const light=v>0
+      pixels.data[i]=light?255:woven?26:76
+      pixels.data[i+1]=light?255:woven?49:50
+      pixels.data[i+2]=light?250:woven?64:22
+      pixels.data[i+3]=Math.min(120,Math.abs(v)*1.75)
+    }
+  }
+  c.putImageData(pixels,0,0)
+  c.lineCap='round'
+  if(!woven)for(let i=0;i<(kraft?7500:4800);i++){
+    const x=rand()*side,y=rand()*side
+    const theta=(rand()-.5)*(kraft?1.25:Math.PI)
+    const len=3+Math.pow(rand(),3)*(kraft?17:65)
+    const dx=len*Math.cos(theta),dy=len*Math.sin(theta),bend=(rand()-.5)*len*.29
+    c.strokeStyle=rand()>.54?'#fffef7':'#71482a'
+    c.globalAlpha=.055+rand()*(kraft ? .22 : .125)
+    c.lineWidth=.5+rand()*1.6
+    // Continue a strand crossing a tile boundary on the opposite edge.
+    const stroke=(x,y)=>{
+      c.beginPath();c.moveTo(x,y)
+      c.quadraticCurveTo(x+dx/2,y+dy/2+bend,x+dx,y+dy)
+      c.stroke()
+    }
+    stroke(x,y)
+    if(x+dx>side)stroke(x-side,y)
+    if(y+dy>side)stroke(x,y-side)
+    if(y+dy<0)stroke(x,y+side)
+  }
+  tiles.set(kind,tile)
+  return tile
+}
+function textureLayer(c,kind,offset){
+  const tile=paperTile(kind)
+  const pattern=c.createPattern(tile,'repeat')
+  if(!pattern)return
+  c.save()
+  c.translate(-(offset%tile.width),-((offset>>>12)%tile.height))
+  c.fillStyle=pattern
+  c.fillRect(0,0,W+tile.width,H+tile.height)
   c.restore()
 }
 
@@ -201,22 +348,16 @@ function seal(c,ja,random){
   for(const [r,weight] of [[175,6],[164,2],[119,3]]){
     s.beginPath();s.lineWidth=weight;s.arc(0,0,r,0,Math.PI*2);s.stroke()
   }
-  function arcLabel(label,angle){
+  function arcLabel(label,angle,lower){
     Array.from(label).forEach((letter,i)=>{
-      const a=(i/(label.length-1)-.5)*angle
+      const a=(i/(label.length-1)-.5)*angle*(lower?-1:1)
       s.save();s.rotate(a)
-      p.text(letter,'bold 34px Arial',-15,-152,30,22,'center')
+      p.text(letter,'bold 34px Arial',-15,(lower?141:-141)-11,30,22,'center')
       s.restore()
     })
   }
-  arcLabel('CINEMA JOURNAL',2.38)
-  for(const side of [-1,1]){
-    s.beginPath()
-    s.lineWidth=2
-    s.arc(0,0,141,side>0 ? .24 : 1.87,side>0 ? 1.27 : Math.PI-.24)
-    s.stroke()
-  }
-  star(s,0,141,10)
+  arcLabel('CINEMA JOURNAL',2.38,false)
+  arcLabel('CINELOG',1.56,true)
   star(s,-142,5,14);star(s,142,5,14)
   star(s,0,-64,22);star(s,-46,-61,11);star(s,46,-61,11)
   p.text(ja?'鑑賞済':'已观影',ja?jp:cn,-102,-29,204,61,'center',7)
@@ -255,23 +396,26 @@ function screening(p,show,ja,x,w){
 function stub(c,p,ja,show,serial,random){
   const x=tear+57,w=W-tear-114
   const label='700 60px '+sans
-  p.text(ja?'スクリーン':'影厅',label,x,93,w,40,'center',5,.76)
+  p.text('SOUVENIR',print,x,67,w,55,'center',11)
+  p.text(ja?'鑑賞記念券':'观影纪念票',label,x,151,w,32,'center',12)
+  p.line(x,221,x+w,221,2,.68)
+  p.text(ja?'スクリーン':'影厅',label,x,258,w,34,'center',5,.76)
   const screen=show.screen||'—'
   const floor=/^(.+?)(（[^）]+）)$/.exec(screen)
   if(floor){
-    p.text(floor[1],details,x,194,w,64,'center',2)
-    p.text(floor[2],details,x,281,w,39,'center')
-  }else p.text(screen,details,x,191,w,128,'center',2)
-  p.line(x,390,x+w,390,2,.48)
-  p.text(ja?'座席':'座位',label,x,459,w,40,'center',5,.76)
+    p.text(floor[1],details,x,321,w,54,'center',2)
+    p.text(floor[2],details,x,393,w,34,'center')
+  }else p.text(screen,details,x,327,w,99,'center',2)
+  p.line(x,465,x+w,465,2,.48)
+  p.text(ja?'座席':'座位',label,x,498,w,34,'center',5,.76)
   const seats=show.seats.length?show.seats:['—']
   const cols=seats.length<3?1:Math.ceil(Math.sqrt(seats.length))
   const rows=Math.ceil(seats.length/cols)
-  const gap=Math.min(14,68/rows),cellW=(w+gap)/cols,cellH=(164+gap)/rows
+  const gap=Math.min(14,68/rows),cellW=(w+gap)/cols,cellH=(154+gap)/rows
   seats.forEach((seat,i)=>{
     const row=Math.floor(i/cols),num=Math.min(cols,seats.length-row*cols)
     const left=x+(i%cols+(cols-num)/2)*cellW
-    p.text(seat,details,left,546+row*cellH,cellW-gap,cellH-gap,'center',3)
+    p.text(seat,details,left,562+row*cellH,cellW-gap,cellH-gap,'center',3)
   })
   c.save()
   c.globalAlpha=.93
@@ -284,12 +428,12 @@ function stub(c,p,ja,show,serial,random){
   p.text('C26 – '+serial,'bold 50px monospace',x,907,w,37,'center',5)
 }
 
-export async function renderMemento({film,show,serial,watch,ja=false,typeface='classic',paper='#ffe1ab',ink='#312117'}){
+export async function renderMemento({film,show,serial,watch,ja=false,typeface='classic',texture='original',paper='#ffe1ab',ink='#312117'}){
   const japanese=typeface==='kaku'?'700 150px TicketKaku,"Yu Gothic",sans-serif':
     typeface==='mincho'?'600 150px TicketJP,"Yu Mincho",serif':jp
   const picture=artwork(film.poster,film.poster===show.ticketPoster)
   if(document.fonts)await Promise.allSettled([
-    document.fonts.load(print,'0123456789'),document.fonts.load(slant,'2026'),
+    document.fonts.load(print,'CINELOG 01'),document.fonts.load(slant,'2026'),
     document.fonts.load(japanese,film.ja),document.fonts.load(ja?jp:cn,ja?'鑑賞済':'已观影')
   ])
   let photo=await picture
@@ -306,6 +450,15 @@ export async function renderMemento({film,show,serial,watch,ja=false,typeface='c
   let seed=2026
   for(const ch of film.id+serial)seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0
   const random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
+  const tinted=texture==='washi'||texture==='linen'
+  if(tinted){
+    const dye=posterTint(photo,texture)
+    if(dye){paper=dye.paper;ink=dye.ink}
+  }else if(texture==='kraft'){
+    paper='#d8af78'
+    ink='#382314'
+  }
+  const offset=seed
   const p=pen(c,ink)
   const posterW=photo?Math.min(840,Math.round(H*photo.naturalWidth/photo.naturalHeight)):724
   const x=posterW+86,w=tear-x-86
@@ -315,6 +468,7 @@ export async function renderMemento({film,show,serial,watch,ja=false,typeface='c
   else c.rect(0,0,W,H)
   c.clip()
   paperStock(c,paper,ink,random)
+  if(tinted||texture==='kraft')textureLayer(c,texture,offset)
   if(photo&&H*photo.naturalWidth/photo.naturalHeight>840){
     const srcW=posterW*photo.naturalHeight/H
     c.drawImage(photo,(photo.naturalWidth-srcW)/2,0,srcW,photo.naturalHeight,0,0,posterW,H)
@@ -323,16 +477,17 @@ export async function renderMemento({film,show,serial,watch,ja=false,typeface='c
     c.fillStyle=ink
     c.fillRect(0,0,posterW,H)
     reel(c,posterW*.49,H*.38,124,paper)
-    pen(c,paper).text(serial,print,80,602,posterW-160,103,'center',15)
+    pen(c,paper).text('CINELOG',print,80,602,posterW-160,103,'center',15)
     pen(c,paper).text('2026',slant,80,743,posterW-160,68,'center')
   }
   p.line(posterW,0,posterW,H,4,.9)
   p.line(tear,66,tear,H-66,3,.6,[14,13])
   c.fillStyle=ink
   reel(c,x+39,98,39,ink)
+  p.text('CINELOG',print,x+107,67,354,63,'left',13)
   if(film.count>1){
     const repeat=(ja?'鑑賞  ':'观影  ')+watch+' / '+film.count
-    p.text(repeat,details,x+150,77,w-475,43,'center',3,.8)
+    p.text(repeat,details,x+505,77,w-853,43,'center',3,.8)
   }
   p.text('2026',slant,x+w-313,53,313,89,'right')
   p.line(x,178,x+w,178,4,.85)

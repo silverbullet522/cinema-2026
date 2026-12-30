@@ -1,5 +1,35 @@
-import {postmark} from './postmarks.mjs?v=9'
+import {postmark} from './postmarks.mjs?v=13'
 import {formats} from './model.mjs?v=3'
+
+const textures=[
+ ['original','原版彩纸','彩色紙'],
+ ['washi','手工和纸','手すき和紙'],
+ ['linen','亚麻压纹','リネン'],
+ ['kraft','牛皮纸','クラフト紙']
+]
+let texture='original'
+try{
+ const saved=localStorage.getItem('cinelog-ticket-texture')
+ if(textures.some(([id])=>id===saved))texture=saved
+}catch{}
+export const ticketTexture=()=>texture
+export function texturePicker(tr){
+ const label=tr('票根纸张','用紙')
+ return `<div class="ticket-paper" role="group" aria-label="${label}">
+  <span>${label}<small>${tr('随海报配色','ポスターに合わせた色')}</small></span>
+  <div>${textures.map(([id,zh,ja])=>`<button type="button" data-texture="${id}" aria-pressed="${id===texture}"><i aria-hidden="true"></i>${tr(zh,ja)}</button>`).join('')}</div>
+ </div>`
+}
+export function bindTexture(pane,refresh){
+ const buttons=pane.querySelectorAll('[data-texture]')
+ for(const b of buttons)b.onclick=()=>{
+  if(texture===b.dataset.texture)return
+  texture=b.dataset.texture
+  try{localStorage.setItem('cinelog-ticket-texture',texture)}catch{}
+  for(const item of buttons)item.setAttribute('aria-pressed',String(item===b))
+  refresh()
+ }
+}
 
 // Each film keeps the same paper colour across its different poster editions.
 const stocks=[
@@ -60,7 +90,7 @@ export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,m
   const show=byId.get(id)
   if(!show)return
   const {watch,serial}=records.get(id)
-  return {film:screeningFilm(film(show.film),show,watch),show,serial,watch,typeface:ticketFace(),...stock(show.film)}
+  return {film:screeningFilm(film(show.film),show,watch),show,serial,watch,texture:ticketTexture(),typeface:ticketFace(),...stock(show.film)}
  }
  const entries=()=>Array.from(records.keys(),entry)
  const seals=[
@@ -74,7 +104,7 @@ export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,m
  const qty=n=>n+tr(' 场','回')
  const find=k=>seals.find(x=>x.id===k)
  const applies=(s,k)=>!k||records.get(s.id).seals.includes(k)
- const info=(f,s,detail=false)=>`<button class="keep" data-do="keepsake" data-id="${esc(s.id)}" title="${tr('查看本场票根','この回の半券を表示')}">${ico('ticket',17)}${tr('票根','半券')}</button>
+ const info=(f,s,detail=false)=>`<button class="keep" data-do="keepsake" data-id="${esc(s.id)}" title="${tr('查看本场纪念票','この回の記念券を表示')}">${ico('ticket',17)}${tr('纪念票','記念券')}</button>
   ${editor?`<span class="stub-actions">${mini('edit','edit',tr('修改场次','鑑賞記録を編集'),'data-id="'+esc(s.id)+'"')}${mini('delete','bin',tr('删除场次','鑑賞記録を削除'),'data-id="'+esc(s.id)+'"')}</span>`:detail?'' :`<button class="view-film" data-film="${esc(f.id)}">${tr('详情','詳細')}${ico('right',15)}</button>`}`
  const attrs=f=>{
   const {paper,ink,dye}=stock(f.id)

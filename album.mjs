@@ -1,4 +1,4 @@
-import {drawPalace} from './picture-palace.mjs?v=9'
+import {drawPalace} from './picture-palace.mjs?v=13'
 
 // All bookbinding details use the same 2680-unit ticket as the printer.
 // Keep the spine outside the optical centre of the page.
@@ -15,7 +15,7 @@ const serif=ja=>ja?'700 180px AlbumJP, "Hiragino Mincho ProN","Yu Mincho","Noto 
 
 export async function loadType(ja){
   if(document.fonts)await Promise.allSettled([
-    document.fonts.load(condensed,'TICKET ALBUM 0123'),
+    document.fonts.load(condensed,'CINELOG 0123'),
     document.fonts.load('italic 400 150px Reel','2026'),
     document.fonts.load(serif(ja),ja?'映画半券帖':'电影票收藏册')
   ])
@@ -244,7 +244,9 @@ function header(c,size,p,data,ja){
   inset(c,6,6,.55)
   const x=58
   logo(c,x+35,219,38,p.foil)
-  lettering(c,'TICKET  ALBUM',condensed,x+116,191,titleWidth-x-116,58,p.foil,22)
+  const end=x+116+lettering(c,'CINELOG',condensed,x+116,191,451,58,p.foil,16)
+  star(c,end+76,219,19,p.foil,1)
+  lettering(c,'TICKET  ALBUM',condensed,end+149,196,titleWidth-end-149,47,p.foil,26)
   const titleInk=linear(c,0,-112,1200,60,[[0,'#ffd995'],[.3,'#fff4c9'],[.56,'#e1b26b'],[.83,'#ffebbd'],[1,'#ffd491']])
   bookTitle(c,data.title,ja,titleWidth-x,titleInk)
   c.restore()

@@ -499,3 +499,60 @@ dialog.sheet-dialog{width:min(94%,1030px);background:linear-gradient(127deg,#222
  .ticket-tools [data-do=begin-picks]{padding-inline:8px}
  .collection .search:has(input:placeholder-shown):after{font-size:11px;white-space:nowrap;left:7px}
 }
+
+/* Swatches echo each paper finish, independent of the mat behind the tickets. */
+.ticket-paper,.sheet-backdrop{color:var(--muted);font-size:13px;margin-bottom:12px}
+.ticket-paper>span{display:flex;align-items:center;gap:9px}
+.ticket-paper>span small{font:400 11px/1.4 system-ui,sans-serif;margin:0;color:#ecc690}
+.ticket-paper:not(:has(:is([data-texture=washi],[data-texture=linen])[aria-pressed=true]))>span small{display:none}
+@container (min-width:461px){.print-panel .ticket-paper>span{flex-direction:column;align-items:flex-start;gap:2px}}
+.ticket-paper>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:7px}
+.ticket-paper button,.sheet-backdrop button{display:flex;gap:6px;align-items:center;justify-content:center;min-height:37px;padding:5px 2px;font-size:12px;white-space:nowrap;border:1px solid var(--line);border-radius:8px;color:#dddfe4;transition:background .14s,border-color .14s}
+.ticket-paper button:hover,.sheet-backdrop button:hover{background:#ffffff0c}
+.ticket-paper button[aria-pressed=true],.sheet-backdrop button[aria-pressed=true]{background:#ffbf6311;color:var(--gold);border-color:#efbc71}
+.ticket-paper i,.sheet-backdrop i{display:block;flex:none;box-shadow:inset 0 0 0 1px #ffffff37,0 2px 3px #0004}
+.ticket-paper i{width:26px;height:17px;border-radius:3px}
+[data-texture=original] i{background:linear-gradient(115deg,#f2d2ce 34%,#f6d8a1 34% 62%,#cbe2de 62%)}
+[data-texture=washi] i{background:repeating-linear-gradient(33deg,transparent 0 2px,#a6886520 2px 3px,transparent 3px 6px),repeating-linear-gradient(144deg,#fffffe40 0 1px,transparent 1px 4px),linear-gradient(115deg,#f7d7df 30%,#d1ebe5 38% 61%,#d6e4f6 69%)}
+[data-texture=linen] i{background:repeating-linear-gradient(0deg,#25466038 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,#25466035 0 1px,transparent 1px 3px),linear-gradient(115deg,#edbea3 30%,#aacbdf 38% 61%,#ceb9e2 69%)}
+[data-texture=kraft] i{background:repeating-linear-gradient(-7deg,#67402428 0 1px,transparent 1px 3px),linear-gradient(125deg,#e4c391,#be8d56)}
+.sheet-backdrop{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;align-items:center}
+.sheet-backdrop>span{margin-right:4px}
+.sheet-backdrop i{width:16px;height:16px;border-radius:50%;background:#efeee9}
+[data-backdrop=black] i{background:#101113}
+.bundle .ticket-paper{margin:0 0 21px}
+.bundle,.print-panel,.sheet-pane section{container-type:inline-size}
+.print-panel .ticket-paper{display:flex;gap:9px;align-items:center;margin-bottom:14px}
+.print-panel .ticket-paper>div{flex:1;margin:0;max-width:528px}
+@container (max-width:460px){
+ .ticket-paper button{flex-direction:column;gap:4px;line-height:1.45}
+ .ticket-paper i{width:calc(100% - 9px);height:15px}
+ .print-panel .ticket-paper{display:block}
+ .print-panel .ticket-paper>div{margin-top:7px}
+}
+@container (max-width:305px){
+ .ticket-paper>div{gap:4px}
+ .ticket-paper button{font-size:11px;letter-spacing:-.035em}
+ .sheet-backdrop{gap:5px}
+}
+@container (max-width:255px){
+ .ticket-paper button{font-size:10px;letter-spacing:-.06em}
+}
+@media(min-width:701px){
+ .sheet-pane section{padding-block:34px 23px}
+ .sheet-pane h2{margin:6px 0 15px}
+ .sheet-pane small{margin-top:10px}
+ .sheet-size{margin:16px 0 10px}
+ .sheet-view{display:flex;flex-direction:column}
+ .sheet-frame{flex:1 0 auto}
+}
+@media(max-width:700px){
+ .sheet-pane section{container-type:normal}
+ .sheet-pane .ticket-paper{display:block;margin-bottom:9px}
+ .sheet-pane .ticket-paper>div{margin-top:5px}
+ .sheet-pane .ticket-paper button{flex-direction:column;gap:4px;font-size:clamp(10px,3.1vw,12px)}
+ .sheet-pane .ticket-paper i{width:calc(100% - 9px);height:15px}
+ .sheet-backdrop{margin-bottom:9px}
+ .sheet-view:has(+ section .cover-options:not([hidden])) .sheet-frame{--view:clamp(155px,calc(87dvh - 560px),390px)}
+ .sheet-view:has(+ section .cover-options[hidden]) .sheet-frame{--view:clamp(160px,calc(87dvh - 492px),419px)}
+}

@@ -1,10 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
 import {ticketBook} from './tickets.mjs'
-import {ticketFilename} from './ticket-pack.mjs?v=12'
+import {ticketFilename} from './ticket-pack.mjs?v=13'
 import {imprint} from './album.mjs'
 import {groupTickets} from './stitch.mjs'
-import {albumLayout,sheetSize,renderSheet} from './contact-sheet.mjs?v=12'
+import {albumLayout,sheetSize,renderSheet} from './contact-sheet.mjs?v=13'
 
 const films = [
   {id:'sky',zh:'云/与海?',ja:'雲と海'},
@@ -134,6 +135,77 @@ test('the imprint counts only the selection and covers its dates in either order
 test('empty and cancelled exports stop before allocating a canvas',async()=>{
   await assert.rejects(renderSheet({entries:[]}),RangeError)
   await assert.rejects(renderSheet({entries:book.entries(),signal:AbortSignal.abort()}),{name:'AbortError'})
+})
+
+// Intercept only this test's renderer imports. The canvas records the actual
+// fills, draw coordinates and ticket settings without decoding any images.
+async function sheetRecorder(t){
+  const source=new URL('./contact-sheet.mjs?record-draws',import.meta.url).href
+  const stubs={
+    './memento.mjs':'export const renderMemento=async entry=>({entry})',
+    './album.mjs':`
+      export const loadType=async()=>{}
+      export const bindAlbum=(ctx,size,{theme})=>{ctx.cover=theme}
+      export const mountTicket=(ctx,{w,h},{x,y},ticket)=>ctx.drawImage(ticket,x,y,w,h)
+    `
+  }
+  const hooks=registerHooks({resolve(specifier,context,next){
+    const code=stubs[specifier.split('?')[0]]
+    if(context.parentURL!==source||!code)return next(specifier,context)
+    return {shortCircuit:true,url:'data:text/javascript,'+encodeURIComponent(code)}
+  }})
+  let render
+  try{render=(await import(source)).renderSheet}finally{hooks.deregister()}
+  const old=globalThis.document
+  t.after(()=>{if(old===undefined)delete globalThis.document;else globalThis.document=old})
+  return async options=>{
+    const ctx={
+      draws:[],save(){},restore(){},
+      fillRect(...rect){this.fill=[this.fillStyle,...rect]},
+      drawImage({entry},...rect){
+        this.draws.push({entry,rect,shadow:[this.shadowColor,this.shadowOffsetY,this.shadowBlur]})
+      }
+    }
+    globalThis.document={createElement:()=>({
+      getContext:()=>ctx,toBlob:resolve=>resolve(new Blob(['test']))
+    })}
+    await render(options)
+    return ctx
+  }
+}
+
+test('classic and simple share contact shadows on either background while keeping their own margins',async t=>{
+  const draw=await sheetRecorder(t)
+  const entries=book.entries()
+  for(const theme of ['classic','simple'])for(const columns of [1,2]){
+    const plan=albumLayout(entries.length,columns,undefined,theme)
+    for(const background of [undefined,'warm','black']){
+      const ctx=await draw({entries,theme,columns,background})
+      const black=background==='black'||(!background&&theme==='classic')
+      assert.deepEqual(ctx.fill,[black?'#101113':'#efeee9',0,0,plan.width,plan.height])
+      assert.equal(ctx.draws.length,entries.length)
+      ctx.draws.forEach(({rect,shadow},i)=>{
+        const {x,y}=plan.positions[i]
+        assert.deepEqual(rect,[x,y,plan.w,plan.h])
+        assert.deepEqual(shadow,['rgba(48,40,30,0.17)',plan.h*.012,plan.h*.024])
+      })
+    }
+  }
+})
+
+test('paper can override each ticket independently of the background and album cover',async t=>{
+  const draw=await sheetRecorder(t)
+  const entries=[Object.freeze({texture:'linen'}),Object.freeze({texture:'washi'})]
+  for(const theme of ['classic','simple','night','wine','pine']){
+    for(const texture of [undefined,'original','washi','linen','kraft']){
+      const ctx=await draw({entries,texture,theme,background:'black'})
+      assert.deepEqual(ctx.draws.map(d=>d.entry.texture),texture?[texture,texture]:['linen','washi'])
+      if(['night','wine','pine'].includes(theme)){
+        assert.equal(ctx.cover,theme)
+        assert.equal(ctx.fill,undefined)
+      }
+    }
+  }
 })
 
 test('minimal collages have equal small margins and no cover or footer area',()=>{

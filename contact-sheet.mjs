@@ -1,5 +1,5 @@
-import {renderMemento} from './memento.mjs?v=12'
-import {bindAlbum, mountTicket, loadType} from './album.mjs?v=9'
+import {renderMemento} from './memento.mjs?v=13'
+import {bindAlbum, mountTicket, loadType} from './album.mjs?v=13'
 
 const W = 2680, H = 1024
 // Keep the full-resolution artwork for short lists. Both the long edge and
@@ -52,8 +52,7 @@ export function sheetSize(count, columns=1, theme='classic') {
   return {width,height}
 }
 
-// The quiet layout adds only a sheet of warm grey paper and contact shadows.
-// Draw the shadows from the ticket alpha, preserving its rounded cut-outs.
+// Classic and simple layouts share the same shadow on either background.
 function plainTicket(ctx,{w,h},{x,y},ticket){
   ctx.save()
   ctx.shadowOffsetY=h*.012
@@ -75,7 +74,7 @@ function checkCanvas(ctx) {
   if (!ctx || ctx.isContextLost?.()) throw new CanvasError('Canvas unavailable')
 }
 
-async function compose({entries,ja,progress,signal,theme,title}, size) {
+async function compose({entries,ja,progress,signal,theme,title,background,texture}, size) {
   const {width,height,positions} = size
   const canvas = document.createElement('canvas')
   try {
@@ -90,7 +89,8 @@ async function compose({entries,ja,progress,signal,theme,title}, size) {
     progress?.(0,total)
     const classic=theme==='classic', simple=theme==='simple'
     if(classic||simple){
-      ctx.fillStyle=classic?'#101113':'#efeee9'
+      const tone=background??(classic?'black':'warm')
+      ctx.fillStyle=tone==='black'?'#101113':'#efeee9'
       ctx.fillRect(0,0,width,height)
     }else{
       await loadType(ja)
@@ -99,12 +99,12 @@ async function compose({entries,ja,progress,signal,theme,title}, size) {
     }
     for (let i=0; i<total; i++) {
       check(signal)
-      const ticket = await renderMemento({...entries[i],ja})
+      const entry = entries[i]
+      const ticket = await renderMemento({...entry,ja,texture:texture??entry.texture})
       try {
         check(signal)
         checkCanvas(ctx)
-        if(classic)ctx.drawImage(ticket,positions[i].x,positions[i].y,size.w,size.h)
-        else if(simple)plainTicket(ctx,size,positions[i],ticket)
+        if(classic||simple)plainTicket(ctx,size,positions[i],ticket)
         else mountTicket(ctx,size,positions[i],ticket,theme)
       } finally {
         dispose(ticket)
@@ -125,9 +125,9 @@ async function compose({entries,ja,progress,signal,theme,title}, size) {
   }
 }
 
-export async function renderSheet({entries,ja=false,progress,signal,columns=1,theme='classic',title=''}) {
+export async function renderSheet({entries,ja=false,progress,signal,columns=1,theme='classic',title='',background,texture}) {
   check(signal)
-  const options = {entries:entries.slice(),ja,progress,signal,theme,title}
+  const options = {entries:entries.slice(),ja,progress,signal,theme,title,background,texture}
   for (const limit of limits) {
     const size = albumLayout(options.entries.length,columns,limit,theme)
     try {

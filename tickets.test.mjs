@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {press,stock,ticketBook,screeningFilm} from './tickets.mjs'
+import {press,stock,ticketBook,screeningFilm,bindTexture,texturePicker} from './tickets.mjs'
 const first={id:'first',film:'m01',date:'2026-01-08',start:'19:59',end:'',venue:'Demo',screen:'3',seats:['A'],tags:[]}
 const next={...first,id:'again',date:'2026-01-19',start:'20:00',end:'00:10',seats:['C','D'],tags:['IMAX']}
 test('ticket poster editions follow individual screenings while the film stays unchanged',()=>{
@@ -54,4 +54,27 @@ test('both individual and batch tickets use the selected Japanese typeface',()=>
  assert.deepEqual(book.entries().map(e=>e.typeface),['mincho','mincho'])
  assert.equal(book.entry(next.id).typeface,'mincho')
  assert.ok(current.every(e=>e.typeface==='kaku'))
+})
+
+test('paper choice updates new single and batch prints without modifying an active export',()=>{
+ const book=ticketBook([first,next],{film:()=>({id:first.film}),tr:zh=>zh})
+ const original=book.entries()
+ assert.ok(original.every(e=>e.texture==='original'))
+ const options=['original','washi','linen','kraft'].map(texture=>({
+  dataset:{texture},setAttribute(key,value){this[key]=value}
+ }))
+ let refreshes=0
+ bindTexture({querySelectorAll:()=>options},()=>refreshes++)
+ for(const i of [1,2,3,0]){
+  options[i].onclick()
+  options[i].onclick()
+  const id=options[i].dataset.texture
+  assert.equal(options[i]['aria-pressed'],'true')
+  assert.equal(options.filter(b=>b['aria-pressed']==='true').length,1)
+  assert.equal(book.entry(first.id).texture,id)
+  assert.ok(book.entries().every(e=>e.texture===id))
+  assert.ok(texturePicker((_,ja)=>ja).includes('data-texture="'+id+'" aria-pressed="true"'))
+  assert.ok(original.every(e=>e.texture==='original'))
+ }
+ assert.equal(refreshes,4)
 })

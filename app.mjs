@@ -1,5 +1,5 @@
-import {ticketBook,posterOptions} from './tickets.mjs?v=12'
-import {createPicker} from './stitch.mjs?v=12'
+import {ticketBook,posterOptions,ticketTexture,texturePicker,bindTexture} from './tickets.mjs?v=13'
+import {createPicker} from './stitch.mjs?v=13'
 import {recap} from './recap.mjs?v=3'
 import {summarize,formats,minutes,seal,unseal} from './model.mjs?v=3'
 import {desktop,canEdit,latest,publish,openCloud,SyncError} from './sync.mjs?v=7'
@@ -180,7 +180,7 @@ function souvenir(){
  async function generate(id){
   if(!active(id))return
   try{
-   const [{validSize,renderSouvenir},{timeStamp}]=await Promise.all([import('./souvenir.mjs?v=9'),import('./ticket-pack.mjs?v=12')])
+   const [{validSize,renderSouvenir},{timeStamp}]=await Promise.all([import('./souvenir.mjs?v=9'),import('./ticket-pack.mjs?v=13')])
    if(!active(id))return
    const [width,height]=dims.map(d=>d.valueAsNumber)
    if(!validSize(width,height)){
@@ -404,7 +404,7 @@ function collectionControls(orders){
   <label class="search">${ico('find',17)}<input id="query" type="search" value="${esc(query)}" placeholder="${tr('搜索片名、影院或座位','作品名・映画館・座席で検索')}" aria-label="${tr('搜索','検索')}"></label>
   <button data-do="toggle-filters" aria-controls="filters" aria-expanded="${filtersOpen}">${ico('tune',16)}${tr('筛选','絞り込み')}</button>
   <div class="ticket-tools">
-   <button class="secondary" data-do="pack" aria-label="${tr('全套票根','全ての半券を一括保存')}" title="${tr('下载全年所有场次的票根','全上映回のチケットを保存')}">${ico('save',17)}<span>${tr('全套票根','一括保存')}</span></button>
+   <button class="secondary" data-do="pack" aria-label="${tr('整套纪念票','全ての記念券を一括保存')}" title="${tr('下载全年所有场次的纪念票','全上映回のチケットを保存')}">${ico('save',17)}<span>${tr('整套纪念票','一括保存')}</span></button>
    <button class="primary" data-do="begin-picks" aria-pressed="false">${ico('stack',17)}${tr('拼接票根','チケット連結')}</button>
    ${connected()?`<button class="secondary" data-do="add" aria-label="${tr('新增场次','記録を追加')}">${ico('plus',17)}<span>${tr('新增场次','記録を追加')}</span></button>`:''}
   </div></div>`
@@ -431,6 +431,7 @@ function keepsake(id){
   <div class="overline">2026 &nbsp; / &nbsp; № ${esc(entry.serial)}</div>
   <h2 id="modalTitle">${esc(title(f))}</h2>
   <div class="exposure" aria-busy="true"></div>
+  ${texturePicker(tr)}
   <div class="print-bottom">
    <div class="ticket-type" role="group" aria-label="${tr('日文片名字体','作品名の書体')}">
     <span>${tr('日文片名','書体')}</span>
@@ -461,9 +462,9 @@ function keepsake(id){
   if(!src)target.innerHTML=`<span role="status">${ico('ticket',28)}${tr('正在印制…','印刷中…')}</span>`
   let canvas
   try{
-   const [{renderMemento},{timeStamp}]=await Promise.all([import('./memento.mjs?v=12'),import('./ticket-pack.mjs?v=12')])
+   const [{renderMemento},{timeStamp}]=await Promise.all([import('./memento.mjs?v=13'),import('./ticket-pack.mjs?v=13')])
    if(!current())return
-   canvas=await renderMemento({...entry,ja,typeface:ticketFace()})
+   canvas=await renderMemento({...entry,ja,typeface:ticketFace(),texture:ticketTexture()})
    if(!current())return
    const blob=await new Promise(done=>canvas.toBlob(done,'image/png'))
    if(!blob)throw Error('PNG')
@@ -472,9 +473,9 @@ function keepsake(id){
    src=URL.createObjectURL(blob)
    target.innerHTML=`<img alt="${esc(title(f))} · ${esc(show.date)} ${esc(show.start)} · ${esc(show.venue)} · ${esc(show.screen)} · ${esc(show.seats.join(' / '))}" src="${src}">`
    if(generation!==1)target.firstChild.style.animation='none'
-   receive.innerHTML=`<a class="primary" href="${src}" download="${timeStamp()}.png">${ico('save',17)}${tr('保存票根','チケットを保存')}</a><small>PNG · ${canvas.width} × ${canvas.height}</small>`
+   receive.innerHTML=`<a class="primary" href="${src}" download="${timeStamp()}.png">${ico('save',17)}${tr('保存纪念票','チケットを保存')}</a><small>PNG · ${canvas.width} × ${canvas.height}</small>`
    receive.firstChild.onclick=e=>{e.currentTarget.download=timeStamp()+'.png'}
-   if(canvas.dataset.posterFallback==='true')message.textContent=tr('海报未载入，使用本场编号。','ポスターの代わりに鑑賞番号を表示しています。')
+   if(canvas.dataset.posterFallback==='true')message.textContent=tr('海报未载入，已使用 CINELOG 图案。','ポスターの代わりに CINELOG ロゴを表示しています。')
    if(canvas.dataset.posterFallback==='main')message.textContent=tr('本场海报未载入，已使用主海报。','この回のポスターを読み込めないため、メイン画像を使用しました。')
   }catch{
    if(current()){
@@ -487,6 +488,7 @@ function keepsake(id){
    if(canvas)canvas.width=canvas.height=0
   }
  }
+ bindTexture(box,expose)
  for(const b of controls)b.onclick=()=>{
   if(b.dataset.face===ticketFace())return
   document.documentElement.dataset.ticketFace=b.dataset.face
@@ -520,6 +522,7 @@ function changePage(p,filter=''){
  const url=new URL(location.href)
  url.searchParams.delete('print')
  url.searchParams.delete('show')
+ url.searchParams.delete('shows')
  url.searchParams.delete('printMonth')
  url.searchParams.delete('posters')
  if(p==='wall')url.searchParams.delete('tab')
@@ -529,37 +532,54 @@ function changePage(p,filter=''){
 }
 
 
-async function printCollection(){
+function printCollection(){
  if(!view.catalog.length){toast(tr('片单还是空的','作品がありません'));return}
  const entries=book.entries()
  modal(`<div class="dialogbody bundle">
   <div class="overline">2026 &nbsp; / &nbsp; FILM ARCHIVE</div>
-  <h2 id="modalTitle">${tr('全年观影票根','年間の映画半券')}</h2>
+  <h2 id="modalTitle">${tr('全套电影纪念票','全上映回の記念チケット')}</h2>
   <p>${tr('每场一张，共 '+entries.length+' 张。票面包含观影日期、时间、影院、影厅和全部座位。','上映回ごとに1枚、合計'+entries.length+'枚。日時、映画館、スクリーンと全座席が印刷されます。')}</p>
   <div class="bundle-fan">${view.catalog.slice(0,3).map(f=>poster(f)).join('')}</div>
+  ${texturePicker(tr)}
   <progress max="${entries.length}" value="0"></progress><p role="status"></p>
   <div class="batch-link"><button class="secondary" data-do="close">${tr('取消','キャンセル')}</button></div>
  </div>`,'bundle-box')
  const pane=$('.bundle')
- const signal=new AbortController()
- box.addEventListener('close',()=>signal.abort(),{once:true})
- const progress=(done,total)=>{
-  pane.querySelector('progress').value=done
-  pane.querySelector('[role=status]').textContent=tr('正在印制','印刷中')+'   '+done+' / '+total
+ const target=pane.querySelector('.batch-link')
+ const cancel=target.innerHTML
+ let controller,src
+ function release(){
+  controller?.abort()
+  if(src)URL.revokeObjectURL(src)
+  src=null
  }
- try{
-  const {packTickets,timeStamp}=await import('./ticket-pack.mjs?v=12')
-  const zip=await packTickets({entries,ja,progress,signal:signal.signal})
-  if(!box.open||!pane.isConnected)return
-  const src=URL.createObjectURL(zip)
-  box.addEventListener('close',()=>URL.revokeObjectURL(src),{once:true})
-  pane.querySelector('[role=status]').textContent=entries.length+tr(' 张票根','枚')+'  ·  ZIP  ·  '+(zip.size/1048576).toFixed(1)+' MB'
-  $('.batch-link').innerHTML=`<a class="primary" download="${timeStamp()}.zip" href="${src}">${ico('save',18)}${tr('保存全套票根','全ての半券を保存')}</a>`
-  $('.batch-link a').onclick=e=>{e.currentTarget.download=timeStamp()+'.zip'}
- }catch{
-  if(pane.isConnected&&box.open&&!signal.signal.aborted){
-   pane.querySelector('[role=status]').textContent=tr('生成失败，请重试或逐张保存。','作成に失敗しました。再試行するか1枚ずつ保存してください。')
-   $('.batch-link').innerHTML=`<button class="primary" data-do="pack">${tr('重试','再試行')}</button>`
+ box.addEventListener('close',release,{once:true})
+ bindTexture(pane,prepare)
+ prepare()
+ async function prepare(){
+  release()
+  controller=new AbortController()
+  const {signal}=controller
+  const batch=entries.map(entry=>({...entry,texture:ticketTexture()}))
+  target.innerHTML=cancel
+  const progress=(done,total)=>{
+   pane.querySelector('progress').value=done
+   pane.querySelector('[role=status]').textContent=tr('正在印制','印刷中')+'   '+done+' / '+total
+  }
+  progress(0,entries.length)
+  try{
+   const {packTickets,timeStamp}=await import('./ticket-pack.mjs?v=13')
+   const zip=await packTickets({entries:batch,ja,progress,signal})
+   if(signal.aborted||!box.open||!pane.isConnected)return
+   src=URL.createObjectURL(zip)
+   pane.querySelector('[role=status]').textContent=entries.length+tr(' 张票根','枚')+'  ·  ZIP  ·  '+(zip.size/1048576).toFixed(1)+' MB'
+   target.innerHTML=`<a class="primary" download="${timeStamp()}.zip" href="${src}">${ico('save',18)}${tr('保存整套纪念票','全ての記念券を保存')}</a>`
+   target.querySelector('a').onclick=e=>{e.currentTarget.download=timeStamp()+'.zip'}
+  }catch{
+   if(pane.isConnected&&box.open&&!signal.aborted){
+    pane.querySelector('[role=status]').textContent=tr('生成失败，请重试或逐张保存。','作成に失敗しました。再試行するか1枚ずつ保存してください。')
+    target.innerHTML=`<button class="primary" data-do="pack">${tr('重试','再試行')}</button>`
+   }
   }
  }
 }
@@ -990,6 +1010,11 @@ async function start(){
   }catch{}
  }
  if(!box.open&&dest==='diary'&&langs.has('show'))keepsake(langs.get('show'))
+ if(!box.open&&langs.get('print')==='group'&&dest==='diary'){
+  const ids=new Set((langs.get('shows')||'').split(','))
+  const group=Array.from(ids,id=>book.entry(id)).filter(Boolean)
+  if(group.length>=2)picker.preview(group)
+ }
  if(!box.open&&langs.get('print')==='monthly'&&dest==='diary'){
   const period=langs.get('printMonth')
   const group=period?book.entries().filter(e=>e.show.date.startsWith(period+'-')):[]
