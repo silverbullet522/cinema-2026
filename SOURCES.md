@@ -48,3 +48,14 @@
 - [映画.com · 君と花火と約束と](https://eiga.com/movie/105462/gallery/)
 - [映画.com · ルックバック](https://eiga.com/movie/105185/gallery/)
 - [映画.com · トイ・ストーリー5](https://eiga.com/movie/104002/gallery/)
+
+## 年度封面与字体
+
+- [东京花火](img/tokyo.png) 由内置图像生成工具创作。使用的生成提示词见下方。
+- [スパイダーマン：ブランド・ニュー・デイ 高清剧照](https://spidermannews.com/2026/09/04/spider-man-brand-new-day-hi-res-still-photos-posters-and-trailers/)
+- [プロジェクト・ヘイル・メアリー 高清剧照](https://natalie.mu/eiga/gallery/news/664333/2815293)
+- [Noto Serif SC](fonts/notoserifsc-OFL.txt) · [Noto Serif JP](fonts/notoserifjp-OFL.txt) · [DM Serif Display](fonts/dmserifdisplay-OFL.txt) 均来自 Google Fonts，按 SIL Open Font License 使用。
+
+### 东京花火生成提示词
+
+Create an original panoramic Japanese animated movie background illustration for the top of a personal movie yearbook. Extremely wide 3:1 landscape frame, ideally 3072 by 1024, edge to edge. No text of any kind. A nostalgic summer night high over Tokyo. Looking outward over countless beautifully hand-painted cool blue and warm amber city lights winding around a river with shimmering reflections, distant rosy pink and lavender clouds low above the horizon, midnight navy to deep luminous ultramarine sky dotted with delicate stars. A single spectacular huge delicate exploding Japanese hanabi firework with thousands of fine cascading gold, white, peach and coral sparks fills much of the sky at 72 percent across, center at 36 percent height. Two smaller pale cyan and peach fireworks on the right in the distance. The iconic orange Tokyo Tower glows, positioned at 55 percent across near the horizon. In the nearer foreground, on the right only at 78 percent across, two small original silhouetted adults in casual summer clothing stand side by side at a simple black railing on a hill, one with short hair and one with dark flowing shoulder-length hair, gazing away over the lights. Subtle golden rim lighting. They are a modest but clear focal point occupying the height from 50 to 83 percent. Dark tree canopy and leaves frame extreme top corners, dark foreground hillside along bottom. The left 40 percent is rich atmospheric deep ink blue negative space with a few stars, hazy clouds, tree silhouettes in shadow, distant scattered dim lights: keep this area very dark and tranquil for my later title. Extremely evocative romantic and cinematic composition, depth, exquisite detail, natural hand painted textures and glow, premium 2D anime background art, bold colors with deep blacks. No type, no words, no logos, no frames, no borders, no UI, no collage.

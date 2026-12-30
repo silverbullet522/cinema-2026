@@ -1,0 +1,186 @@
+/* Annual recap. All dimensions depend on its own available width. */
+.recap {
+  --apricot:#ffbd55;
+  --paper:#f6f0e5;
+  --ash:#b1afa9;
+  --hairline:#fff6df20;
+  --inset:clamp(21px,2.25vw,36px);
+  display:grid;
+  grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);
+  gap:clamp(36px,3.7vw,62px) clamp(20px,2vw,34px);
+  align-items:stretch;
+  color:var(--paper);
+}
+.recap section { min-width:0; }
+.recap h3 { margin:0; font-size:clamp(18px,1.42vw,23px); line-height:1.4; letter-spacing:.015em; font-weight:700; }
+.recap p { margin:0; }
+.recap .recap-none { padding-block:35px; color:var(--ash); font-size:14px; }
+.recap button { border-radius:0; text-align:left; color:inherit; padding:0; background:transparent; }
+.recap button:focus-visible { outline:2px solid var(--apricot); outline-offset:5px; }
+
+/* The current month is a native radio. Its readout occupies the chart header. */
+.recap .recap-calendar {
+  position:relative;
+  display:flex; flex-direction:column;
+  border-radius:15px;
+  border:1px solid var(--hairline);
+  padding:var(--inset);
+  background:linear-gradient(126deg,#24242575,transparent 70%),#18191b;
+}
+.recap .recap-chart {
+  display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); flex:1;
+  min-height:clamp(196px,16vw,250px);
+  margin-top:29px;
+  padding-bottom:31px;
+  background:repeating-linear-gradient(to top, var(--hairline) 0 1px, transparent 1px 25%) bottom 31px left / 100% calc(100% - 56px) no-repeat;
+}
+.recap .recap-month { min-width:0; display:flex; cursor:pointer; align-items:flex-end; justify-content:center; }
+.recap .recap-month input {
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px; border:0;
+  clip-path:inset(50%); overflow:hidden; white-space:nowrap;
+}
+.recap .recap-bar {
+  display:flex; flex-direction:column; justify-content:flex-end; align-items:center;
+  position:relative; width:100%; height:calc(100% - 25px);
+  color:var(--ash); border-radius:4px 4px 0 0;
+}
+.recap .recap-bar i {
+  width:min(55%,37px); height:var(--level); min-height:2px; flex:none;
+  background:#66686c;
+  border-radius:4px 4px 0 0;
+  transition:background-color .2s,box-shadow .2s;
+}
+.recap .recap-bar b { font:800 19px/1 Barlow,sans-serif; margin-bottom:7px; color:#dfddd8; }
+.recap .recap-bar em { position:absolute; top:calc(100% + 10px); font-size:13px; font-style:normal; font-weight:500; line-height:1.5; white-space:nowrap; }
+.recap .recap-month:focus-within .recap-bar { background:#ffffff07; }
+.recap .recap-month input:focus-visible+.recap-bar { outline:1px dashed var(--apricot); outline-offset:3px; }
+.recap .recap-readout {
+  position:absolute; top:var(--inset); right:var(--inset); display:none;
+  font-size:13px; line-height:26px; white-space:nowrap; gap:13px;
+  align-items:center; color:var(--ash); pointer-events:none;
+}
+.recap .recap-readout strong { color:var(--apricot); font-size:15px; font-weight:650; }
+.recap .recap-readout strong::after { content:""; border-right:1px solid #ffffff35; margin-left:13px; }
+.recap .recap-month input:checked~.recap-readout { display:flex; }
+.recap .recap-month input:checked+.recap-bar :is(b,em) { color:var(--apricot); }
+.recap .recap-month input:checked+.recap-bar i { background:#ffbd55; box-shadow:0 0 23px #ffbd5520; }
+@media(hover:hover) {
+  .recap .recap-chart:has(.recap-month:hover) .recap-month:not(:hover) .recap-readout { display:none; }
+  .recap .recap-chart .recap-month:hover .recap-readout { display:flex; }
+  .recap .recap-chart .recap-month:hover .recap-bar i { background-color:#ffd390; }
+  .recap .recap-chart .recap-month:hover .recap-bar :is(b,em) { color:#ffd390; }
+}
+
+/* Printed year ticket with a perforated tear-off stub and side punches. */
+.recap .recap-pass {
+  display:flex; flex-direction:column; container-type:inline-size;
+  --stub:clamp(88px,7.5vw,114px);
+  color:#2e2117; padding:var(--inset) var(--inset) 0;
+  border-radius:15px;
+  background:
+    repeating-linear-gradient(120deg,#76501508 0 1px,transparent 1px 4px),
+    radial-gradient(ellipse at 90% 25%,#ffe1a7 0,transparent 65%),
+    linear-gradient(115deg,#ffca75,#f2b85b);
+  mask:
+    radial-gradient(circle 10px at left calc(100% - var(--stub)), transparent 96%,#000 100%) left / 51% 100% no-repeat,
+    radial-gradient(circle 10px at right calc(100% - var(--stub)), transparent 96%,#000 100%) right / 51% 100% no-repeat;
+}
+.recap .recap-print { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.recap .recap-code {
+  width:min(33%,130px); height:25px;
+  background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 3px,currentColor 3px 6px,transparent 6px 8px,currentColor 8px 10px,transparent 10px 11px,currentColor 11px 12px,transparent 12px 16px,currentColor 16px 20px,transparent 20px 22px,currentColor 22px 23px,transparent 23px 24px,currentColor 24px 26px,transparent 26px 30px);
+}
+.recap .recap-duration {
+  display:flex; gap:8px; align-items:baseline; margin:auto 0 0; padding-top:14px;
+  font-size:clamp(15px,4.8cqw,22px); font-weight:700;
+}
+.recap .recap-duration b { font:800 clamp(54px,21cqw,94px)/1 Barlow,sans-serif; letter-spacing:-.02em; }
+.recap .recap-duration b+b { margin-left:8px; }
+.recap .recap-note { font-size:clamp(11px,3.45cqw,13px); margin:9px 0 auto; padding-bottom:21px; color:#624319; }
+.recap .recap-stub {
+  display:grid; grid-template-columns:.85fr 1.15fr; align-items:center; gap:12px;
+  position:relative; flex:none; height:var(--stub);
+}
+.recap .recap-stub::before {
+  content:""; position:absolute; top:0; left:calc(15px - var(--inset)); right:calc(15px - var(--inset)); height:1px;
+  background:repeating-linear-gradient(90deg,#57370f88 0 5px,transparent 5px 10px);
+}
+.recap .recap-stub p { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; font-size:14px; font-weight:600; }
+.recap .recap-stub p+p { border-left:1px solid #57370f55; padding-left:clamp(15px,5cqw,33px); }
+.recap .recap-stub b { font:800 35px/1 Barlow,sans-serif; }
+@container (max-width:385px) {
+  .recap .recap-stub p { flex-direction:column; align-items:flex-start; font-size:12px; }
+  .recap .recap-stub b { font-size:31px; }
+}
+
+/* Rewatch posters and a linked format comparison. */
+.recap :is(.recap-rewinds,.recap-formats) h3 {
+  display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 14px;
+  padding-bottom:15px; margin:0 0 20px; border-bottom:1px solid var(--hairline);
+}
+.recap .recap-formats h3 small { font-size:12px; color:var(--ash); margin:0; }
+.recap .recap-films { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px clamp(12px,1.4vw,23px); }
+.recap .recap-film { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:6px; min-width:0; }
+.recap .recap-art { display:block; position:relative; aspect-ratio:1/1.415; border-radius:9px; overflow:hidden; background:#292a2c; margin-bottom:6px; }
+.recap .recap-art img { width:100%; height:100%; object-fit:cover; transition:transform .35s; }
+.recap .recap-art b {
+  position:absolute; bottom:9px; right:9px; display:flex; align-items:center; gap:5px;
+  background:#141414e8; color:var(--apricot); font-size:12px; padding:4px 8px; border-radius:4px;
+}
+.recap .recap-film strong { font-size:15px; line-height:1.5; overflow-wrap:anywhere; }
+.recap .recap-film small { color:var(--ash); line-height:1.5; overflow-wrap:anywhere; }
+.recap .recap-film:is(:focus-visible,:hover) strong { color:var(--apricot); }
+.recap .recap-film:is(:focus-visible,:hover) img { transform:scale(1.04); }
+.recap .recap-format {
+  display:grid; width:100%; grid-template-columns:minmax(70px,20%) 1fr max-content 17px;
+  gap:clamp(10px,1.3vw,18px); min-height:47px; font-size:14px; align-items:center;
+}
+.recap .recap-format strong { font-weight:600; }
+.recap .recap-format span { height:6px; background:#ffffff13; border-radius:3px; }
+.recap .recap-format i { display:block; height:100%; background:var(--apricot); border-radius:inherit; opacity:.82; }
+.recap .recap-format b { min-width:36px; text-align:right; font-variant-numeric:tabular-nums; font-weight:500; white-space:nowrap; }
+.recap .recap-format svg { color:var(--ash); transition:transform .2s; }
+.recap .recap-format:is(:hover,:focus-visible) { color:var(--apricot); }
+.recap .recap-format:is(:hover,:focus-visible) i { opacity:1; }
+.recap .recap-format:is(:hover,:focus-visible) svg { color:var(--apricot); transform:translateX(3px); }
+
+@media(max-width:980px) {
+  .recap { --inset:19px; }
+  .recap .recap-bar em { font-size:11px; }
+  .recap .recap-film strong { font-size:14px; }
+  .recap .recap-film small { font-size:12px; }
+}
+@media(max-width:860px) {
+  .recap { grid-template-columns:100%; gap:24px; --inset:clamp(14px,4.4vw,28px); }
+  .recap .recap-chart { min-height:200px; }
+  .recap .recap-duration b { font-size:clamp(55px,16cqw,80px); }
+  .recap .recap-pass { --stub:85px; }
+  .recap .recap-note { padding-bottom:22px; }
+  .recap .recap-rewinds { margin-top:6px; }
+  .recap .recap-format { min-height:44px; }
+  .recap .recap-formats h3 { margin-bottom:10px; }
+}
+@media(max-width:540px) {
+  .recap .recap-chart { min-height:181px; margin-top:18px; }
+  .recap .recap-bar b { font-size:16px; }
+  .recap .recap-bar em { font-size:10px; }
+  .recap .recap-calendar, .recap .recap-pass { border-radius:11px; }
+  .recap .recap-readout { font-size:11px; gap:7px; }
+  .recap .recap-readout strong { font-size:13px; }
+  .recap .recap-readout strong::after { margin-left:7px; }
+  .recap .recap-art { border-radius:6px; margin-bottom:2px; }
+  .recap .recap-art b { font-size:10px; bottom:5px; right:5px; padding:3px 6px; }
+  .recap .recap-art b svg { width:12px; }
+  .recap .recap-film strong { font-size:13px; }
+  .recap .recap-film small { font-size:11px; }
+  .recap .recap-film :is(strong,small) { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+}
+@media(max-width:370px) {
+  .recap .recap-calendar h3 { font-size:15px; }
+  .recap .recap-readout { line-height:21px; }
+  .recap .recap-bar em { font-size:9px; }
+  .recap .recap-stub p { font-size:11px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .recap * { transition:none!important; }
+}

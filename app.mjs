@@ -1,9 +1,13 @@
-import {summarize,formats,minutes,seal,unseal,importKey} from './model.mjs?v=2'
-import {desktop,deviceKey,latest,publish,openCloud,SyncError} from './sync.mjs?v=2'
+import {recap} from './recap.mjs?v=3'
+import {summarize,formats,minutes,seal,unseal,importKey} from './model.mjs?v=3'
+import {desktop,deviceKey,latest,publish,openCloud,SyncError} from './sync.mjs?v=3'
 const $=q=>document.querySelector(q)
 const $$=q=>[...document.querySelectorAll(q)]
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const icons={
+ globe:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20',
+ arrow:'M4 12h16m-7-7 7 7-7 7',
+ shuffle:'M3 5h2c6 0 7 14 13 14h3m-4-4 4 4-4 4M3 19h2c2 0 3-1 5-4m4-7c2-3 3-3 5-3h2m-4-4 4 4-4 4',
  lock:'M6 10h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM7 10V7a5 5 0 1 1 10 0v3m-5 5v2',
  open:'M6 10h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM7 10V7a5 5 0 0 1 10-1m-5 9v2',
  film:'M3 4h18v16H3zM7 4v16M17 4v16M3 9h4m10 0h4M3 15h4m10 0h4M7 12h10',
@@ -44,11 +48,11 @@ function language(){
  $('#logo span').textContent=tr('映记','映記')
  $('#logo').setAttribute('aria-label',tr('映记首页','映記トップ'))
  $('nav').setAttribute('aria-label',tr('页面','メニュー'))
- $$('nav button').forEach((el,i)=>el.textContent=tr(['电影墙','年度统计','场次记录'][i],['作品一覧','年間統計','鑑賞履歴'][i]))
- $('h1').innerHTML='<em>2026</em> '+tr('观影手记','映画鑑賞記録')
+ $$('nav button').forEach((el,i)=>el.textContent=tr(['电影墙','年度回顾','观影票根'][i],['作品一覧','年間まとめ','鑑賞履歴'][i]))
+ $('h1').innerHTML=tr('银幕上的','映画と私の')+' <em>2026<svg aria-hidden="true" viewBox="0 0 200 16"><path fill="currentColor" d="M1 15C30 4 145-6 197 6c4 2 2 3-2 3C133 3 72 6 1 15Z"/></svg></em>'
  $('footer span').textContent=tr('映记','映記')+'  /  CINELOG  2026'
  $('#top').textContent=tr('回到顶部 ↑','トップへ ↑')
- $('#language').textContent=tr('日本語','中文')
+ $('#language').innerHTML=ico('globe',17)+tr('日本語','中文')
  $('#language').lang=tr('ja','zh-CN')
 }
 $('#language').onclick=()=>{
@@ -60,14 +64,125 @@ $('#language').onclick=()=>{
 }
 const film=id=>view.catalog.find(f=>f.id===id)
 const byDate=(a,b)=>(b.date+b.start).localeCompare(a.date+a.start)
-const covers=['m02','m06','m25','m07','m22']
+const covers=[null,'m02','m06','m25','m07','m22']
+const photo=i=>i===0?'img/tokyo.png':i<3?'img/wide'+i+'.jpg':'img/cover'+(i-1)+'.webp'
+const two=n=>String(n).padStart(2,'0')
 function hero(){
  const s=view.summary
- $('#metrics').innerHTML=[[s.count,tr('观影场次','鑑賞回数')],[view.catalog.length,tr('不同电影','作品数')],[s.venues,tr('到访影院','映画館数')],[s.special,tr('特殊场次','特別上映')]].map(([num,t])=>`<div><b>${num}</b><span>${t}</span></div>`).join('')
+ $('#metrics').innerHTML=[[s.count,tr('场观影','回鑑賞')],[view.catalog.length,tr('部电影','作品')],[s.venues,tr('家影院','館')],[s.special,tr('场特殊放映','回特別上映')]].map(([num,t])=>`<div><b>${num}</b><span>${t}</span></div>`).join('')
  const f=film(covers[slide])
- $('#still').src='img/cover'+slide+'.webp'
- $('#caption').innerHTML=f?`<button data-film="${f.id}">${ico('frame',16)} ${esc(title(f))}</button>`:''
- $('#orbit').innerHTML=mini('prev','left',tr('上一张剧照','前の場面写真'))+covers.map((x,i)=>`<button data-slide="${i}" aria-label="${tr('第 '+(i+1)+' 张剧照','場面写真 '+(i+1))}" aria-pressed="${i===slide}"><i></i></button>`).join('')+mini('next','right',tr('下一张剧照','次の場面写真'))
+ const path=photo(slide)
+ if($('#still').getAttribute('src')!==path){
+  const next=new Image()
+  next.src=path;next.alt=''
+  next.decode().then(()=>{
+   if(path!==photo(slide))return
+   const old=$('#still')
+   old.removeAttribute('id');next.id='still'
+   old.after(next)
+   if(!reduce.matches)next.animate([{opacity:0},{opacity:1}],{duration:500,easing:'ease-out'}).finished.then(()=>old.remove())
+   else old.remove()
+   $('#hero').dataset.slide=slide
+   $('.frame').classList.toggle('cinematic',!!slide)
+  }).catch(()=>{})
+ }
+ $('#sky').hidden=!!slide
+ $('#sky').setAttribute('aria-label',tr('点亮夜空，放一束烟花','夜空に花火を打ち上げる'))
+ $('#caption').innerHTML=f?`<button data-film="${f.id}">${ico('frame',16)}${esc(title(f))}</button>`:''
+ $('#orbit').innerHTML=mini('prev','left',tr('上一张封面','前のカバー'))+`<span class="slideNo">${two(slide+1)}</span><span class="rail">`+covers.map((x,i)=>`<button data-slide="${i}" aria-label="${tr('封面 ','カバー ')+two(i+1)}" aria-pressed="${i===slide}"><i></i></button>`).join('')+`</span><span class="slideNo end">${two(covers.length)}</span>`+mini('next','right',tr('下一张封面','次のカバー'))
+ $('#gifts').innerHTML=`<button data-do="souvenir" class="admit">${ico('ticket',20)}${tr('年度纪念海报','記念ポスター')}<i></i>${ico('arrow',17)}</button><button data-do="random" class="lucky">${ico('shuffle',18)}${tr('随机回看','おまかせで一作')}</button>`
+}
+const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+let carousel=[],rollIndex=0
+function step(n){
+ if(!carousel.length)return
+ rollIndex=(rollIndex+n+carousel.length)%carousel.length
+ details(carousel[rollIndex])
+}
+function shuffle(){
+ if(!view.catalog.length){toast(tr('片单还是空的','作品がありません'));return}
+ const last=box.open?carousel[rollIndex]:''
+ carousel=view.catalog.map(f=>f.id)
+ for(let i=carousel.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1))
+  ;[carousel[i],carousel[j]]=[carousel[j],carousel[i]]
+ }
+ if(carousel.length>1&&carousel[0]===last)carousel.reverse()
+ rollIndex=0
+ details(carousel[0])
+}
+async function souvenir(){
+ const name=tr('年度纪念海报','年間記念ポスター')
+ modal(`<div class="giftContent"><div id="printPreview" aria-busy="true"><span class="printing">${ico('film',26)}${tr('正在冲印…','作成中…')}</span></div><section><div class="overline">CINELOG &nbsp; / &nbsp; 2026</div><h2 id="modalTitle">${name}</h2><p>${tr('把这一年在银幕前度过的时光，收藏在一张海报里。','スクリーンの前で過ごした一年を、一枚のポスターに。')}</p><div id="printTools"></div><small>${ico('lock',14)}${tr('只含片单和统计，不含私密场次','作品リストと統計のみ。鑑賞記録は非公開です。')}</small></section></div>`,'gift')
+ const preview=$('#printPreview')
+ try{
+  const {renderSouvenir}=await import('./souvenir.mjs?v=3')
+  const canvas=await renderSouvenir({view:{catalog:view.catalog,summary:view.summary},ja})
+  if(!preview.isConnected||!box.open)return
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
+  if(!blob)throw Error('PNG')
+  if(!preview.isConnected||!box.open)return
+  const url=URL.createObjectURL(blob)
+  box.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true})
+  preview.setAttribute('aria-busy','false')
+  preview.innerHTML=`<button type="button" aria-label="${tr('放大预览','拡大表示')}"><img alt="${name}" src="${url}"></button>`
+  preview.firstChild.onclick=()=>{const zoom=preview.classList.toggle('zoom');box.classList.toggle('zoomed',zoom);preview.scrollTop=0}
+  $('#printTools').innerHTML=`<a href="${url}" download="CineLog-2026-${tr('zh','ja')}.png" class="primary">${ico('save')}${tr('保存高清海报','ポスターを保存')}</a><small>PNG &nbsp;·&nbsp; ${canvas.width} × ${canvas.height}</small>`
+ }catch{if(preview.isConnected){preview.innerHTML=tr('暂时无法生成，请重试','作成できませんでした');$('#printTools').innerHTML=`<button class="primary" data-do="souvenir">${tr('重试','再試行')}</button>`}}
+}
+let pointerStart
+$('#hero').onpointerdown=e=>{
+ pointerStart=e.target.closest('#gifts,.slider')?null:[e.clientX,e.clientY]
+}
+$('#hero').onpointercancel=()=>{pointerStart=null}
+$('#hero').onpointerup=e=>{
+ if(!pointerStart)return
+ const dx=e.clientX-pointerStart[0]
+ if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(e.clientY-pointerStart[1])){
+  slide=(slide+(dx<0?1:-1)+covers.length)%covers.length
+  hero()
+ }
+ pointerStart=null
+}
+$('#sky').onclick=e=>{
+ if(slide)return
+ const rect=$('#hero').getBoundingClientRect()
+ bloom(e.detail?e.clientX-rect.x:rect.width*.62,e.detail?e.clientY-rect.y:rect.height*.39)
+}
+function bloom(x,y){
+ const canvas=$('#sparks')
+ const {width:w,height:h}=canvas.getBoundingClientRect()
+ if(!w||!h)return
+ const scale=Math.min(2,devicePixelRatio)
+ if(canvas.width!==Math.round(w*scale)||canvas.height!==Math.round(h*scale)){
+  canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale)
+ }
+ const tone=['#ffd385','#9deaff','#ff938d','#ffe2ad'][Math.floor(Math.random()*4)]
+ const size=Math.min(h*.35,w*.18)
+ const now=performance.now()
+ for(let i=0;i<106;i++){
+  const a=(i+.5*Math.random())*2.4,r=size*(.25+.76*Math.random())
+  flecks.push({x,y,dx:r*Math.cos(a),dy:r*Math.sin(a),tone:i%4?tone:'#fff6d2',when:now,life:1150+690*Math.random()})
+ }
+ flecks=flecks.slice(-520)
+ if(!animation)animation=requestAnimationFrame(animateSky)
+}
+let flecks=[],animation=0
+function animateSky(now){
+ const c=$('#sparks'),g=c.getContext('2d'),scale=Math.min(2,devicePixelRatio)
+ g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height)
+ g.scale(scale,scale);g.globalCompositeOperation='lighter'
+ flecks=slide?[]:flecks.filter(p=>now-p.when<p.life)
+ for(const p of flecks){
+  const t=Math.max(0,(now-p.when)/p.life),u=reduce.matches?.68:t
+  const pos=v=>[p.x+p.dx*(1-Math.exp(-4*v)),p.y+p.dy*(1-Math.exp(-4*v))+v*v*67]
+  const [x,y]=pos(u)
+  g.strokeStyle=g.fillStyle=p.tone
+  g.globalAlpha=Math.pow(1-t,1.6)
+  g.lineWidth=1.25;g.beginPath();g.moveTo(...pos(Math.max(0,u-.042)));g.lineTo(x,y);g.stroke()
+  g.fillRect(x-1,y-1,2,2)
+ }
+ animation=flecks.length?requestAnimationFrame(animateSky):0
 }
 function toast(msg,withUndo=false){
  clearTimeout(timer)
@@ -113,14 +228,14 @@ function render(){
  $('#access').classList.toggle('active',!!db)
  banner()
  if(page==='year'){
-  $('#toolbar').innerHTML=`<h2>${tr('年度统计','年間統計')}</h2>`
+  $('#toolbar').innerHTML=`<h2>${tr('年度回顾','一年を振り返る')}</h2>`
   $('#filters').innerHTML=''
   stats()
   return
  }
  const diary=page==='diary'
  const orders=diary?[['',tr('最新在前','新しい順')],['old',tr('最早在前','古い順')]]:[['',tr('默认排序','標準順')],['most',tr('观看次数','鑑賞回数順')],...(ja?[]:[['name','中文片名']]),['jname',tr('日文片名','作品名順')]]
- $('#toolbar').innerHTML=`<h2>${diary?tr('场次记录','鑑賞履歴'):tr('年度片单','年間作品リスト')} <small id="count"></small></h2>
+ $('#toolbar').innerHTML=`<h2>${diary?tr('观影票根','鑑賞履歴'):tr('年度片单','作品一覧')} <small id="count"></small></h2>
  <div class="controls"><label class="search">${ico('find',17)}<input id="query" type="search" value="${esc(query)}" placeholder="${diary?tr('搜索片名、影院或座位','作品名・映画館・座席で検索'):tr('搜索中文或日文片名','作品名で検索')}" aria-label="${tr('搜索','検索')}"></label>
  ${choice('format',tr('放映制式','上映形式'),[['',tr('全部制式','全形式')],'IMAX','4DX','ScreenX','Dolby','4K','特别场','其他制式',['regular','普通场']],format)}
  ${choice('order',tr('排序方式','並び順'),orders,order,'sort')}
@@ -158,6 +273,7 @@ function card(f,i){
  const tags=f.formats.filter(t=>!['其他制式','特别场'].includes(t))
  const label=tags.length? ['IMAX','4DX','ScreenX','Dolby','4K'].find(t=>tags.includes(t)):null
  return `<button class="card" data-film="${f.id}"><span class="poster">${poster(f,i>11?'loading="lazy"':'')}
+ <span class="inspect">${ico('arrow',19)}</span>
  ${label?`<span class="stamp">${badges([label])}</span>`:''}
  ${f.count>1?`<span class="repeat">${ico('repeat',13)}${f.count}${tr(' 刷','回')}</span>`:''}</span>
  <span class="info">${titleHTML(f)}</span>
@@ -181,24 +297,25 @@ function journalHTML(rows){
   return head+`<article><button data-film="${f.id}">${poster(f,'loading="lazy"')}<span class="info">${titleHTML(f)}</span></button>${ticket(s)}</article>`
  }).join('')+'</div>'
 }
+function inspect(id){
+ carousel=$$('#results [data-film]').map(b=>b.dataset.film)
+ carousel=[...new Set(carousel)]
+ if(!carousel.includes(id)||carousel.length<2)carousel=view.catalog.map(f=>f.id)
+ rollIndex=carousel.indexOf(id)
+ details(id)
+}
 function details(id){
  const f=film(id)
  if(!f)return
  const shows=db?.shows.filter(s=>s.film===id).sort(byDate)
- modal(`<div class="filmModal"><aside>${poster(f)}</aside><section><div class="overline">2026 &nbsp; / &nbsp; ${f.count}${tr(' 场','回')}</div>
+ modal(`<div class="filmModal"><aside><button data-do="zoom" aria-label="${tr('缩放海报','ポスターの拡大・縮小')}">${poster(f)}</button></aside><section><div class="overline">2026 &nbsp; / &nbsp; ${f.count}${tr(' 场','回')}</div>
  <h2 id="modalTitle">${esc(title(f))}${!ja&&f.provisional?'<small>暂译</small>':''}</h2>${ja||!f.zh?'':'<p lang="ja">'+esc(f.ja)+'</p>'}
  ${db?shows.map(ticket).join(''):`<div class="chips">${badges(f.formats.length?f.formats:['普通场'])}</div><div class="gate">${ico('lock',17)}<span>${tr('解锁后可查看时间、影院和座位','ロックを解除すると日時・映画館・座席を確認できます')}</span><button data-do="unlock">${tr('解锁','解除')}</button></div>`}
+ <div class="browseFilm">${mini('back','left',tr('上一部','前の作品'))}<span>${two(rollIndex+1)} <i>/</i> ${two(carousel.length)}</span>${mini('forward','right',tr('下一部','次の作品'))}<button data-do="random">${ico('shuffle',16)}${tr('随机回看','ランダム')}</button></div>
  </section></div>`,'wide')
 }
 function stats(){
- const s=view.summary,peak=Math.max(...s.months,1)
- const sorted=view.catalog.filter(f=>f.count>1).sort((a,b)=>b.count-a.count)
- $('#results').innerHTML=`<div class="statGrid">
- <section class="months"><h3>${tr('每月观影','月別の鑑賞回数')} <small>${tr('场次','回数')}</small></h3>
- <div class="chart">${s.months.map((n,i)=>`<div><b>${n}</b><i class="${peak===n?'peak':''}" style="height:${Math.round(100*n/peak)}%"></i><span>${i+1}月</span></div>`).join('')}</div></section>
- <section class="totals">${[[Math.floor(s.duration/60)+'<small> '+tr('小时','時間')+' </small>'+s.duration%60+'<small> 分</small>',tr('累计放映时长（含映前时间）','合計上映時間（予告編等を含む）')+(s.unknown?tr(' · 未计 '+s.unknown+' 场',' · 終了時刻不明の'+s.unknown+'回を除く'):'')],[s.tickets,tr('电影票','チケット枚数')],[s.together,tr('多人同行场次','複数人で鑑賞した回数')]].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('')}</section>
- <section><h3>${tr('特殊放映','特別上映')} <small>${tr('同一场可含多种制式','同じ回を複数の形式で集計')}</small></h3>${Object.entries(s.byFormat).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<button data-format="${esc(k)}" class="line"><strong>${esc(term(k))}</strong><i style="width:${100*n/Math.max(...Object.values(s.byFormat))}%"></i>${n}${tr(' 场','回')}</button>`).join('')||tr('暂无记录','記録がありません')}</section>
- <section><h3>${tr('重温的电影','繰り返し観た作品')}</h3>${sorted.map(f=>`<button class="again" data-film="${f.id}">${poster(f)}<span>${esc(title(f))}</span><b>× ${f.count}</b></button>`).join('')||tr('暂无记录','記録がありません')}</section></div>`
+ $('#results').innerHTML=recap({view:{catalog:view.catalog,summary:view.summary},ja,esc,poster,title})
 }
 function changePage(p,filter=''){
  page=p;query=order=month=venue=kind='';format=filter;render()
@@ -539,7 +656,11 @@ document.addEventListener('click',e=>{
  if(!b||!view)return
  const d=b.dataset,a=d.do
  if(d.page)changePage(d.page)
- if(d.film)details(d.film)
+ if(d.film)inspect(d.film)
+ if(a==='back'||a==='forward')step(a==='back'?-1:1)
+ if(a==='zoom')box.classList.toggle('enlarge')
+ if(a==='random')shuffle()
+ if(a==='souvenir')souvenir()
  if(d.format){changePage('wall',d.format);$('#toolbar').scrollIntoView()}
  if(a==='prev'||a==='next'||d.slide!=null){
   slide=d.slide!=null?+d.slide:(slide+(a==='prev'?-1:1)+covers.length)%covers.length
@@ -557,6 +678,10 @@ document.addEventListener('click',e=>{
  if(a==='edit'||a==='add')edit(d.id)
  if(a==='delete')del(d.id)
  if(a==='undo'&&undo)commit(undo,tr('已撤销','元に戻しました'),false)
+})
+box.addEventListener('keydown',e=>{
+ if(!box.classList.contains('wide'))return
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}
 })
 async function start(){
  language()
