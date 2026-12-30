@@ -1,6 +1,7 @@
 import {renderMemento} from './memento.mjs?v=5'
+import {bindAlbum, mountTicket, loadType} from './album.mjs?v=6'
 
-const W = 2680, H = 1024, GAP = 56
+const W = 2680, H = 1024
 // Keep the full-resolution artwork for short lists. Both the long edge and
 // the pixel budget matter on mobile, especially for a single tall column.
 const limits = [
@@ -9,7 +10,7 @@ const limits = [
   {edge:4096, pixels:4000000, ticket:1340}
 ]
 
-function layout(count, columns, limit) {
+export function albumLayout(count, columns=1, limit=limits[0]) {
   if (!Number.isSafeInteger(count) || count < 1 || ![1,2].includes(columns))
     throw new RangeError('Invalid sheet layout')
   const cols = Math.min(count,columns), rows = Math.ceil(count/cols)
@@ -19,20 +20,31 @@ function layout(count, columns, limit) {
   while (lo <= hi) {
     const w = (lo+hi) >> 1
     const h = Math.max(1,Math.round(w*H/W))
-    const gap = Math.max(1,Math.round(w*GAP/W))
-    const width = cols*w + (cols+1)*gap, height = rows*h + (rows+1)*gap
+    const units = n => Math.round(w*n/W)
+    const gap = Math.max(1,units(164))
+    const left=units(336), right=units(204), gutter=units(176)
+    const head=units(cols===1?782:1164), foot=units(cols===1?388:540)
+    const width = left+cols*w+(cols-1)*gutter+right
+    const height = head+rows*h+(rows-1)*gap+foot
     if (width*height <= limit.pixels && Math.max(width,height) <= limit.edge) {
-      best = {width,height,w,h,gap,cols}
+      best = {width,height,w,h,gap,cols,left,right,gutter,head,foot}
       lo = w+1
     } else hi = w-1
   }
   if (!best) throw new RangeError('Too many tickets for one image')
-  return best
+  const {left,right,head,width,w,h,gap,gutter}=best
+  const positions=Array.from({length:count},(_,i)=>({
+    x:cols===2&&i===count-1&&i%2===0
+      ? Math.round((left+width-right-w)/2)
+      : left + (i%cols)*(w+gutter),
+    y:head + Math.floor(i/cols)*(h+gap)
+  }))
+  return {...best, positions}
 }
 
 export function sheetSize(count, columns=1) {
   if (count === 0) return {width:0,height:0}
-  const {width,height} = layout(count,columns,limits[0])
+  const {width,height} = albumLayout(count,columns)
   return {width,height}
 }
 
@@ -48,30 +60,29 @@ function checkCanvas(ctx) {
   if (!ctx || ctx.isContextLost?.()) throw new CanvasError('Canvas unavailable')
 }
 
-async function compose({entries,ja,progress,signal}, {width,height,w,h,gap,cols}) {
+async function compose({entries,ja,progress,signal,theme,title}, size) {
+  const {width,height,positions} = size
   const canvas = document.createElement('canvas')
   try {
     canvas.width = width
     canvas.height = height
     const ctx = canvas.getContext('2d',{alpha:false})
     checkCanvas(ctx)
-    ctx.fillStyle = '#101113'
-    ctx.fillRect(0,0,width,height)
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
 
     const total = entries.length
     progress?.(0,total)
+    await loadType(ja)
+    check(signal)
+    bindAlbum(ctx,size,{entries,ja,theme,title})
     for (let i=0; i<total; i++) {
       check(signal)
       const ticket = await renderMemento({...entries[i],ja})
       try {
         check(signal)
         checkCanvas(ctx)
-        const lone = cols===2 && i===total-1 && i%2===0
-        const x = lone ? Math.round((width-w)/2) : gap + (i%cols)*(w+gap)
-        const y = gap + Math.floor(i/cols)*(h+gap)
-        ctx.drawImage(ticket,x,y,w,h)
+        mountTicket(ctx,size,positions[i],ticket,theme)
       } finally {
         dispose(ticket)
       }
@@ -91,11 +102,11 @@ async function compose({entries,ja,progress,signal}, {width,height,w,h,gap,cols}
   }
 }
 
-export async function renderSheet({entries,ja=false,progress,signal,columns=1}) {
+export async function renderSheet({entries,ja=false,progress,signal,columns=1,theme='night',title=''}) {
   check(signal)
-  const options = {entries:entries.slice(),ja,progress,signal}
+  const options = {entries:entries.slice(),ja,progress,signal,theme,title}
   for (const limit of limits) {
-    const size = layout(options.entries.length,columns,limit)
+    const size = albumLayout(options.entries.length,columns,limit)
     try {
       return await compose(options,size)
     } catch (error) {

@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {ticketBook} from './tickets.mjs'
 import {ticketFilename} from './ticket-pack.mjs'
-import {sheetSize,renderSheet} from './contact-sheet.mjs'
+import {imprint} from './album.mjs'
+import {albumLayout,sheetSize,renderSheet} from './contact-sheet.mjs'
 
 const films = [
   {id:'sky',zh:'云/与海?',ja:'雲と海'},
@@ -46,23 +47,65 @@ test('repeat screenings have distinct safe filenames in the chosen language',()=
   assert.equal(ticketFilename(book.entry(again.id),true),'003 2026-04-11 2030 雲と海.png')
 })
 
-test('short sheets keep native tickets with equal gutters and room for an odd final row',()=>{
-  const w=2680, h=1024, gap=56
+test('short albums reserve a header, footer and wider left margin for the spine',()=>{
   assert.deepEqual(sheetSize(0),{width:0,height:0})
   assert.deepEqual(sheetSize(1,2),sheetSize(1))
-  assert.deepEqual(sheetSize(3),{width:w+2*gap,height:3*h+4*gap})
-  assert.deepEqual(sheetSize(3,2),{width:2*w+3*gap,height:2*h+3*gap})
-  assert.deepEqual(sheetSize(3,2),sheetSize(4,2))
+  const single = albumLayout(1,2)
+  assert.equal(single.cols,1)
+  assert.deepEqual([single.w,single.h],[2680,1024])
+  for (const columns of [1,2]) {
+    const {width,height,w,h,head,foot,left,right,positions} = albumLayout(4,columns)
+    assert(head>0 && foot>0 && left>right && right>0)
+    assert.deepEqual(positions[0],{x:left,y:head})
+    assert.equal(positions.at(-1).y+h,height-foot)
+    assert.equal(positions.at(-1).x+w,width-right)
+  }
 })
 
-test('long sheets respect both the mobile area cap and edge cap for both layouts',()=>{
+test('an odd final ticket is centered between the spine margin and the right margin',()=>{
+  for (const count of [3,15,57]) {
+    const {width,w,left,right,positions} = albumLayout(count,2)
+    const last = positions.at(-1)
+    assert(Math.abs((last.x-left)-(width-right-last.x-w))<=1)
+    assert(last.y>positions.at(-2).y)
+    assert.deepEqual(sheetSize(count,2),sheetSize(count+1,2))
+  }
+})
+
+test('long albums fit the mobile limits without clipping or overlapping any ticket',()=>{
   for (const count of [7,32,57,120,250]) for (const columns of [1,2]) {
-    const {width,height} = sheetSize(count,columns)
-    assert(Number.isInteger(width) && width>0)
-    assert(Number.isInteger(height) && height>0)
+    const {width,height,w,h,cols,left,right,head,foot,gap,gutter,positions} = albumLayout(count,columns)
+    assert.deepEqual(sheetSize(count,columns),{width,height})
+    assert.equal(cols,columns)
+    assert.equal(positions.length,count)
+    assert([width,height,w,h,gap,gutter].every(n=>Number.isInteger(n) && n>0))
     assert(Math.max(width,height)<=16384)
     assert(width*height<=15360000)
+    for (const [i,{x,y}] of positions.entries()) {
+      assert(x>=left && x+w<=width-right)
+      assert(y>=head && y+h<=height-foot)
+      if (i%cols) {
+        assert.equal(y,positions[i-1].y)
+        assert.equal(x,positions[i-1].x+w+gutter)
+      } else if (i>0) {
+        assert.equal(y,positions[i-1].y+h+gap)
+      }
+    }
   }
+})
+
+test('the imprint counts only the selection and covers its dates in either order',()=>{
+  const showA=book.entry(first.id),showB=book.entry(again.id)
+  const later={...showB,show:{...showB.show,date:'2026-10-02',venue:'Evening'}}
+  const picked=[later,showA]
+  const info=imprint(picked,false)
+  assert.deepEqual(info,{title:'电影票收藏册',dates:['2026.04.11','2026.10.02'],counts:[[1,'部电影'],[2,'场'],[2,'家影院']]})
+  assert.deepEqual(info,imprint([...picked].reverse(),false,'  '))
+  assert.equal(picked[0],later)
+  assert.equal(imprint(picked,true,'  映画日和  ').title,'映画日和')
+  assert.deepEqual(imprint(book.entries(),true),{
+    title:'映画半券帖',dates:['2026.04.11'],counts:[[2,'作品'],[3,'回'],[1,'館']]
+  })
 })
 
 test('empty and cancelled exports stop before allocating a canvas',async()=>{

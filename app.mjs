@@ -1,5 +1,5 @@
 import {ticketBook} from './tickets.mjs?v=5'
-import {createPicker} from './stitch.mjs?v=5'
+import {createPicker} from './stitch.mjs?v=6'
 import {recap} from './recap.mjs?v=3'
 import {summarize,formats,minutes,seal,unseal} from './model.mjs?v=3'
 import {desktop,canEdit,latest,publish,openCloud,SyncError} from './sync.mjs?v=4'

@@ -86,16 +86,24 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
   if(input.length<2)return
   const ja=language()
   const n=input.length
-  const heading=tr('拼接纪念票','チケットを連結')
+  const heading=tr('电影票收藏册','映画半券帖')
+  const covers=[['night',tr('午夜蓝','紺碧')],['wine',tr('酒红','葡萄色')],['pine',tr('松绿','常磐色')]]
   const orderLabel=(value,text)=>`<option value="${value}">${text}</option>`
   modal(`<div class="sheet-pane">
-    <div class="sheet-frame" aria-busy="true">
-      <div class="sheet-canvas"></div>
-      <div class="sheet-progress"><span>${ico('ticket',25)}<b></b></span><progress max="${n}" value="0"></progress></div>
+    <div class="sheet-view">
+      <div class="sheet-frame" aria-busy="true">
+        <div class="sheet-canvas"></div>
+        <div class="sheet-progress"><span>${ico('ticket',25)}<b></b></span><progress max="${n}" value="0"></progress></div>
+      </div>
+      <button class="album-zoom" hidden aria-label="${tr('放大预览','拡大表示')}">${ico('find')}</button>
     </div>
     <section>
-      <div class="overline">CINELOG &nbsp; / &nbsp; 2026</div>
+      <div class="overline">CINELOG &nbsp; / &nbsp; TICKET ALBUM</div>
       <h2 id="modalTitle">${heading}</h2>
+      <div class="swatches" role="group" aria-label="${tr('封面颜色','表紙の色')}">
+       ${covers.map(([id,label],i)=>`<button data-theme="${id}" aria-pressed="${i===0}"><i aria-hidden="true"></i>${label}</button>`).join('')}
+      </div>
+      <label class="album-name"><span>${tr('册名','題名')}</span><input aria-label="${tr('册名','題名')}" type="text" autocomplete="off" maxlength="24" placeholder="${heading}"></label>
       <div class="layout-switch" role="group" aria-label="${tr('排列方式','レイアウト')}">
         <button data-layout="1" aria-pressed="true">${ico('single',17)}${tr('单列长图','1列')}</button>
         <button data-layout="2" aria-pressed="false">${ico('double',17)}${tr('双列拼图','2列')}</button>
@@ -113,15 +121,35 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
   const pane=box.querySelector('.sheet-pane')
   const frame=pane.querySelector('.sheet-frame')
   const surface=frame.querySelector('.sheet-canvas')
+  const zoom=pane.querySelector('.album-zoom')
+  function magnify(on,point){
+   const image=surface.querySelector('img')
+   const rect=image?.getBoundingClientRect()
+   const fx=point?(point.clientX-rect.left)/rect.width:.5
+   const fy=point?(point.clientY-rect.top)/rect.height:0
+   surface.classList.toggle('inspecting',on)
+   zoom.title=on?tr('还原预览','元のサイズ'):tr('放大预览','拡大表示')
+   zoom.setAttribute('aria-label',zoom.title)
+   zoom.innerHTML=ico(on?'close':'find')
+   frame.scrollLeft=on?fx*image.width-frame.clientWidth/2:0
+   frame.scrollTop=on?fy*image.height-frame.clientHeight/2:0
+  }
+  zoom.onclick=()=>magnify(!surface.classList.contains('inspecting'))
+  surface.onclick=e=>{if(e.target.tagName==='IMG')magnify(!surface.classList.contains('inspecting'),e)}
   const status=pane.querySelector('.sheet-size'),download=pane.querySelector('.sheet-save')
   const buttons=[...pane.querySelectorAll('[data-layout]')]
+  const coversUI=[...pane.querySelectorAll('[data-theme]')]
+  const name=pane.querySelector('.album-name input')
   const select=pane.querySelector('select')
   const process=frame.querySelector('.sheet-progress')
   const progress=process.querySelector('progress')
-  let columns=1,controller,src
+  let columns=1,theme='night',controller,src,timer
   const dispose=()=>{
+   clearTimeout(timer)
    controller?.abort()
    if(src){URL.revokeObjectURL(src);src=null}
+   zoom.hidden=true
+   magnify(false)
    surface.replaceChildren()
   }
   box.addEventListener('close',dispose,{once:true})
@@ -135,7 +163,7 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
    const report=(count,total)=>{
     if(!current())return
     progress.value=count
-    process.querySelector('b').textContent=tr('正在拼接','作成中')+'  '+count+' / '+total
+    process.querySelector('b').textContent=tr('正在装订','製本中')+'  '+count+' / '+total
    }
    const describe=({width,height})=>n+tr(' 张票根','枚')+'  ·  PNG  ·  '+width+' × '+height
    frame.setAttribute('aria-busy','true')
@@ -143,19 +171,21 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
    download.innerHTML=`<button class="primary" disabled>${ico('save')}${tr('保存拼图','画像を保存')}</button>`
    process.hidden=false;report(0,n)
    try{
-    const {renderSheet,sheetSize}=await import('./contact-sheet.mjs?v=5')
+    const {renderSheet,sheetSize}=await import('./contact-sheet.mjs?v=6')
     if(!current())return
     status.textContent=describe(sheetSize(n,columns))
-    const result=await renderSheet({entries:items,ja,columns,signal,progress:report})
+    const result=await renderSheet({entries:items,ja,columns,signal,progress:report,theme,title:name.value})
     if(!current())return
     src=URL.createObjectURL(result.blob)
     const preview=new Image()
-    preview.alt=heading
+    preview.alt=(name.value.trim()||heading)+' · '+n+tr(' 张票根','枚')
     preview.src=src;await preview.decode()
     if(!current())return
     status.textContent=describe(result)
+    surface.classList.toggle('fit-album',result.height/result.width<2.05)
     surface.append(preview)
-    download.innerHTML=`<a class="primary" download="CineLog-2026-${n}-${columns}col-${ja?'ja':'zh'}.png" href="${src}">${ico('save')}${tr('保存拼图','画像を保存')}</a>`
+    zoom.hidden=false
+    download.innerHTML=`<a class="primary" download="CineLog-2026-Album-${theme}-${n}-${columns}col-${ja?'ja':'zh'}.png" href="${src}">${ico('save')}${tr('保存拼图','画像を保存')}</a>`
    }catch{
     if(!current())return
     status.textContent=tr('拼接失败，请重试或减少张数。','作成できませんでした。枚数を減らすか、もう一度お試しください。')
@@ -165,6 +195,22 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
     if(current()){frame.setAttribute('aria-busy','false');process.hidden=true}
    }
   }
+  for(const b of coversUI)b.onclick=()=>{
+   if(theme===b.dataset.theme)return
+   theme=b.dataset.theme
+   coversUI.forEach(item=>item.setAttribute('aria-pressed',String(item===b)))
+   compose()
+  }
+  // Suspend export while typing or composing CJK text so an old image
+  // cannot be saved under a new title.
+  name.oninput=e=>{
+   controller?.abort()
+   clearTimeout(timer)
+   download.innerHTML=`<button class="primary" disabled>${ico('save')}${tr('保存拼图','画像を保存')}</button>`
+   if(!e.isComposing)timer=setTimeout(compose,380)
+  }
+  name.oncompositionend=()=>{clearTimeout(timer);timer=setTimeout(compose,380)}
+  name.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)name.blur()}
   for(const b of buttons)b.onclick=()=>{
    if(columns===+b.dataset.layout)return
    columns=+b.dataset.layout
