@@ -1,5 +1,5 @@
-import {ticketBook,posterOptions} from './tickets.mjs?v=11'
-import {createPicker} from './stitch.mjs?v=11'
+import {ticketBook,posterOptions} from './tickets.mjs?v=12'
+import {createPicker} from './stitch.mjs?v=12'
 import {recap} from './recap.mjs?v=3'
 import {summarize,formats,minutes,seal,unseal} from './model.mjs?v=3'
 import {desktop,canEdit,latest,publish,openCloud,SyncError} from './sync.mjs?v=7'
@@ -38,8 +38,11 @@ const mini=(act,icon,title,args='')=>`<button type="button" class="icon" data-do
 const box=$('#dialog')
 const localName='cinelog-2026-public-draft-v2'
 let original,view,db,changed=false,page='wall',mode='grid',slide=0,timer,undo,working=false
-const ticketFace=()=>document.documentElement.dataset.ticketFace==='mincho'?'mincho':'kaku'
-try{if(localStorage.getItem('ticket-typeface')==='mincho')document.documentElement.dataset.ticketFace='mincho'}catch{}
+const ticketFace=()=>document.documentElement.dataset.ticketFace||'classic'
+try{
+ const face=localStorage.getItem('classic-ticket-typeface')
+ if(['mincho','kaku'].includes(face))document.documentElement.dataset.ticketFace=face
+}catch{}
 let book=null,sealFilter='',filtersOpen=false
 let query='',format='',venue='',month='',order='',kind=''
 const langs=new URLSearchParams(location.search)
@@ -177,7 +180,7 @@ function souvenir(){
  async function generate(id){
   if(!active(id))return
   try{
-   const [{validSize,renderSouvenir},{timeStamp}]=await Promise.all([import('./souvenir.mjs?v=9'),import('./ticket-pack.mjs?v=11')])
+   const [{validSize,renderSouvenir},{timeStamp}]=await Promise.all([import('./souvenir.mjs?v=9'),import('./ticket-pack.mjs?v=12')])
    if(!active(id))return
    const [width,height]=dims.map(d=>d.valueAsNumber)
    if(!validSize(width,height)){
@@ -431,6 +434,7 @@ function keepsake(id){
   <div class="print-bottom">
    <div class="ticket-type" role="group" aria-label="${tr('日文片名字体','作品名の書体')}">
     <span>${tr('日文片名','書体')}</span>
+    <button type="button" data-face="classic">${tr('经典','クラシック')}</button>
     <button type="button" data-face="kaku">${tr('角黑体','角ゴシック')}</button>
     <button type="button" data-face="mincho">${tr('明朝体','明朝体')}</button>
    </div>
@@ -457,7 +461,7 @@ function keepsake(id){
   if(!src)target.innerHTML=`<span role="status">${ico('ticket',28)}${tr('正在印制…','印刷中…')}</span>`
   let canvas
   try{
-   const [{renderMemento},{timeStamp}]=await Promise.all([import('./memento.mjs?v=11'),import('./ticket-pack.mjs?v=11')])
+   const [{renderMemento},{timeStamp}]=await Promise.all([import('./memento.mjs?v=12'),import('./ticket-pack.mjs?v=12')])
    if(!current())return
    canvas=await renderMemento({...entry,ja,typeface:ticketFace()})
    if(!current())return
@@ -486,7 +490,7 @@ function keepsake(id){
  for(const b of controls)b.onclick=()=>{
   if(b.dataset.face===ticketFace())return
   document.documentElement.dataset.ticketFace=b.dataset.face
-  try{localStorage.setItem('ticket-typeface',ticketFace())}catch{}
+  try{localStorage.setItem('classic-ticket-typeface',ticketFace())}catch{}
   expose()
  }
  expose()
@@ -516,6 +520,8 @@ function changePage(p,filter=''){
  const url=new URL(location.href)
  url.searchParams.delete('print')
  url.searchParams.delete('show')
+ url.searchParams.delete('printMonth')
+ url.searchParams.delete('posters')
  if(p==='wall')url.searchParams.delete('tab')
  else url.searchParams.set('tab',p==='diary'?'tickets':'year')
  history.replaceState(null,'',url)
@@ -542,7 +548,7 @@ async function printCollection(){
   pane.querySelector('[role=status]').textContent=tr('正在印制','印刷中')+'   '+done+' / '+total
  }
  try{
-  const {packTickets,timeStamp}=await import('./ticket-pack.mjs?v=11')
+  const {packTickets,timeStamp}=await import('./ticket-pack.mjs?v=12')
   const zip=await packTickets({entries,ja,progress,signal:signal.signal})
   if(!box.open||!pane.isConnected)return
   const src=URL.createObjectURL(zip)
@@ -984,7 +990,14 @@ async function start(){
   }catch{}
  }
  if(!box.open&&dest==='diary'&&langs.has('show'))keepsake(langs.get('show'))
- if(!box.open&&langs.get('print')==='monthly'&&dest==='diary')$('[data-do="monthly"]')?.click()
+ if(!box.open&&langs.get('print')==='monthly'&&dest==='diary'){
+  const period=langs.get('printMonth')
+  const group=period?book.entries().filter(e=>e.show.date.startsWith(period+'-')):[]
+  if(group.length){
+   if(langs.get('posters')==='main')for(const e of group)e.film=film(e.show.film)
+   picker.preview(group,true)
+  }else $('[data-do="monthly"]')?.click()
+ }
  if(!box.open&&langs.get('print')==='poster')souvenir()
  if(!box.open&&langs.get('print')==='tickets'&&dest==='diary')printCollection()
  if(!box.open)synchronize()

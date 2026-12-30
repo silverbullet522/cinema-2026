@@ -64,9 +64,10 @@
 .stub-title{display:block;text-align:left;margin:0;overflow-wrap:anywhere;line-height:1.35}
 .stub-title strong,.stub-title>span{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .stub-title strong{font:600 clamp(18px,3.53cqw,30px)/1.35 TicketSC,"Songti SC",serif;letter-spacing:.005em;text-wrap:pretty}
-html:lang(ja) .stub-title strong,html:lang(ja) .print-panel h2{font-family:TicketKaku,"Yu Gothic",sans-serif;font-weight:700;line-height:1.4;text-wrap:balance;line-break:strict}
+html:lang(ja) .stub-title strong,html:lang(ja) .print-panel h2{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","MS PMincho",serif;font-weight:700;line-height:1.4;text-wrap:balance;line-break:strict}
+html:lang(ja)[data-ticket-face=kaku] .stub-title strong,html:lang(ja)[data-ticket-face=kaku] .print-panel h2{font-family:TicketKaku,"Yu Gothic",sans-serif}
 html:lang(ja)[data-ticket-face=mincho] .stub-title strong,html:lang(ja)[data-ticket-face=mincho] .print-panel h2{font-family:TicketJP,"Yu Mincho",serif;font-weight:600}
-html:not([data-ticket-face=mincho]) .stub-title>span{font-family:TicketKaku,"Yu Gothic",sans-serif;font-weight:700}
+html[data-ticket-face=kaku] .stub-title>span{font-family:TicketKaku,"Yu Gothic",sans-serif;font-weight:700}
 html[data-ticket-face=mincho] .stub-title>span{font-family:TicketJP,"Yu Mincho",serif;font-weight:600}
 .print-panel h2{font-family:TicketSC,serif;font-weight:600;overflow-wrap:anywhere}
 .stub-title>span{font-size:clamp(12px,2.05cqw,16px);margin-top:4px;color:var(--fog);-webkit-line-clamp:1}
@@ -156,9 +157,11 @@ dialog.collectible{width:min(94%,970px);background:linear-gradient(130deg,#24283
 @keyframes develop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .print-message:empty{display:none}
 .ticket-type{display:flex;align-items:center;gap:4px;font-size:13px}
-.ticket-type>span{color:var(--muted);margin-right:8px}
-.ticket-type button{padding:8px 13px;min-height:37px;border:1px solid var(--line);border-radius:7px;color:#d7d6d2}
+.ticket-type>span{color:var(--muted);margin-right:5px}
+@media(max-width:420px){.ticket-type>span{display:none}.ticket-type button{padding-inline:8px}}
+.ticket-type button{padding:8px 10px;min-height:37px;border:1px solid var(--line);border-radius:7px;color:#d7d6d2}
 .ticket-type button[aria-pressed=true]{color:var(--gold);background:#ffc46e0c;border-color:#ffc46e99}
+html:lang(ja) [data-face=classic]{font-family:"Yu Mincho",serif;font-weight:700}
 html:lang(ja) [data-face=kaku]{font-family:TicketKaku,"Yu Gothic",sans-serif;font-weight:700}
 html:lang(ja) [data-face=mincho]{font-family:TicketJP,"Yu Mincho",serif;font-weight:600}
 .exposure[aria-busy=true] img{opacity:.66}

@@ -2,16 +2,16 @@
 // The stripes are decorative, not a scannable cinema ticket.
 const W=2680, H=1024, tear=2240
 const sans='"Hiragino Sans","Yu Gothic UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif'
-const print='500 134px TicketMono,"Courier New",monospace'
-const kaku='700 150px TicketKaku,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif'
-const mincho='600 150px TicketJP,"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif'
-const cn='600 150px TicketSC,"Songti SC","Noto Serif CJK SC","SimSun",serif'
+const print='800 128px Barlow, Impact, sans-serif'
+const slant='italic 400 180px Reel, Georgia, serif'
+const jp='700 150px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","MS PMincho",serif'
+const cn='700 150px "Songti SC","Noto Serif CJK SC","SimSun","Microsoft YaHei",serif'
 const formatNames={
   '特别场':'特別上映','其他制式':'その他','普通场':'通常上映',
   'IMAX 激光 GT':'IMAX レーザー GT','IMAX 激光':'IMAX レーザー',
   '中英字幕':'中国語・英語字幕','4K 修复':'4K リマスター'
 }
-const details='500 116px TicketMono,'+sans
+const details='800 116px Barlow,'+sans
 
 async function loadPhoto(src,timeout,external=false){
   const image=new Image()
@@ -43,88 +43,38 @@ async function artwork(path,explicit=false){
   const src=new URL(path,location.href)
   if(src.origin!==location.origin)return null
   const photo=await loadPhoto(src.href,18000) || await loadPhoto(src.href,30000)
-  if(!photo)console.warn('Using a plain fallback after two failed poster loads:',path)
+  if(!photo)console.warn('Using the screening number after two failed poster loads:',path)
   return photo
 }
 
-// One reusable, seamless sheet of uncoated stock. Vary the origin on each
-// print. Thin strands and grain cross the ink as well as the unprinted paper.
-let paperTile
-function stockTile(){
-  if(paperTile)return paperTile
-  let seed=53071
-  function rand(){
-    seed=(Math.imul(1664525,seed)+1013904223)>>>0
-    return seed/4294967296
-  }
-  const side=768
+// Tiny repeated paper fibres are laid below the ink. The photograph is drawn
+// separately at the poster's original proportion, without a texture overlay.
+function paperStock(c,paper,ink,random){
+  c.fillStyle=paper
+  c.fillRect(0,0,W,H)
+  const light=c.createLinearGradient(W*.2,0,W,H)
+  light.addColorStop(0,'#fffdf22b')
+  light.addColorStop(.5,'#ffffff06')
+  light.addColorStop(1,'#673c1615')
+  c.fillStyle=light
+  c.fillRect(0,0,W,H)
   const tile=document.createElement('canvas')
-  tile.width=tile.height=side
-  const c=tile.getContext('2d')
-  const pixels=c.createImageData(side,side)
-  function field(nx,ny){
-    const a=Float32Array.from({length:nx*ny},()=>rand()-.5)
-    return (x,y)=>{
-      const px=x*nx/side,py=y*ny/side
-      const i=Math.floor(px),j=Math.floor(py),f=px-i,t=py-j
-      const row=j*nx,next=(j+1)%ny*nx,k=(i+1)%nx
-      return (a[row+i]*(1-f)+a[row+k]*f)*(1-t)+(a[next+i]*(1-f)+a[next+k]*f)*t
-    }
+  tile.width=241
+  tile.height=223
+  const t=tile.getContext('2d')
+  const pixels=t.createImageData(tile.width,tile.height)
+  for(let i=0;i<pixels.data.length;i+=4){
+    const v=random()<.49?0:255
+    pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=v
+    pixels.data[i+3]=Math.floor(random()*20)
   }
-  const cloud=field(7,6),pulp=field(43,62),grain=field(147,284)
-  for(let y=0,i=0;y<side;y++){
-    for(let x=0;x<side;x++,i+=4){
-      const v=cloud(x,y)*17+pulp(x,y)*19+grain(x,y)*34+(rand()+rand()-1)*28
-      const light=v>0
-      pixels.data[i]=light?255:71
-      pixels.data[i+1]=light?255:48
-      pixels.data[i+2]=light?248:23
-      pixels.data[i+3]=Math.min(62,Math.round(Math.abs(v)*2.25))
-    }
-  }
-  c.putImageData(pixels,0,0)
-  c.lineCap='round'
-  for(let i=0;i<5800;i++){
-    const x=rand()*side,y=rand()*side
-    const theta=(rand()-.5)*(rand()<.65?1.05:Math.PI)
-    const len=3+Math.pow(rand(),3)*40
-    const dx=len*Math.cos(theta),dy=len*Math.sin(theta)
-    c.strokeStyle=rand()>.53?'#ffffff':'#71523a'
-    c.globalAlpha=.038+rand()*.125
-    c.lineWidth=.45+rand()*1.7
-    c.beginPath();c.moveTo(x,y)
-    c.quadraticCurveTo(x+dx/2,y+dy/2+rand()*7-3.5,x+dx,y+dy)
-    c.stroke()
-  }
-  paperTile=tile
-  return tile
-}
-
-function finishPaper(c,random,posterW){
-  c.save()
-  const tile=stockTile()
-  const dx=-Math.floor(random()*tile.width),dy=-Math.floor(random()*tile.height)
+  t.putImageData(pixels,0,0)
   const pattern=c.createPattern(tile,'repeat')
-  if(pattern){
-    c.translate(dx,dy)
-    c.fillStyle=pattern
-    c.globalAlpha=.36
-    c.fillRect(-dx,-dy,posterW,H)
-    c.globalAlpha=.82
-    c.fillRect(posterW-dx,-dy,W-posterW,H)
-    c.translate(-dx,-dy)
-  }
-  c.globalAlpha=1
-  const fold=c.createLinearGradient(tear-24,0,tear+24,0)
-  fold.addColorStop(0,'#79583f00')
-  fold.addColorStop(.41,'#63442a18')
-  fold.addColorStop(.6,'#ffffff55')
-  fold.addColorStop(1,'#ffffff00')
-  c.fillStyle=fold
-  c.fillRect(tear-24,0,48,H)
-  c.fillStyle='#59463217'
-  c.fillRect(posterW,0,W-posterW,3)
-  c.fillRect(posterW,H-3,W-posterW,3)
+  if(pattern){c.fillStyle=pattern;c.fillRect(0,0,W,H)}
+  c.save()
+  c.fillStyle=ink
+  c.globalAlpha=.048
+  c.fillRect(tear,0,W-tear,H)
   c.restore()
 }
 
@@ -157,33 +107,61 @@ function pen(c,color){
     c.scale(scale,scale)
     c.fillText(String(str),l,a)
     c.restore()
-    return tw*scale
   }
   return {line,text}
 }
 
-// A single scale across all lines keeps Latin letters, kana and kanji in
-// proportion. Prefer phrase boundaries before trying a balanced CJK break.
-function titleLines(c,title,font){
+function star(c,x,y,size,rays=5){
+  c.beginPath()
+  for(let i=0;i<rays*2;i++){
+    const angle=i*Math.PI/rays-Math.PI/2
+    const r=i%2?size*.42:size
+    c.lineTo(x+r*Math.cos(angle),y+r*Math.sin(angle))
+  }
+  c.closePath()
+  c.fill()
+}
+
+function reel(c,x,y,r,color){
+  c.save()
+  c.translate(x,y);c.scale(r/50,r/50)
+  c.fillStyle=c.strokeStyle=color
+  c.lineWidth=6;c.lineCap='round'
+  const loops=(x,y,r)=>{c.moveTo(x+r,y);c.arc(x,y,r,0,Math.PI*2)}
+  c.beginPath()
+  loops(0,0,49)
+  loops(0,0,5)
+  for(let i=0;i<5;i++) {
+    const a=i*2*Math.PI/5-.3
+    loops(28*Math.cos(a),28*Math.sin(a),12)
+  }
+  c.fill('evenodd')
+  c.beginPath();c.moveTo(0,46)
+  c.bezierCurveTo(37,46,40,38,64,45)
+  c.stroke()
+  c.restore()
+}
+
+// Balance long titles while avoiding stranded punctuation and broken words.
+function titleLines(c,str,font){
   c.save()
   c.font=font
-  const glyphs=Array.from(title.trim())
-  const em=c.measureText(title).width/150
-  const rows=em<=11.5?1:em<=28?2:em<=48?3:4
+  const glyphs=Array.from(str.trim())
+  const total=c.measureText(str).width/150
+  const rows=total<11?1:total<28?2:total<50?3:4
   const lines=[]
-  while(lines.length+1<rows&&glyphs.length>1){
+  while(lines.length+1<rows && glyphs.length>1){
     const ideal=c.measureText(glyphs.join('')).width/(rows-lines.length)
     let best=Infinity,at=1
     for(let i=1;i<glyphs.length;i++){
       const a=glyphs[i-1],b=glyphs[i]
       const current=c.measureText(glyphs.slice(0,i).join('')).width
       let penalty=Math.abs(current/ideal-1)
-      if(/[A-Za-z0-9]/.test(a)&&/[A-Za-z0-9]/.test(b))penalty+=1
-      if(/[（「『〈【(]/.test(a)||/[っゃゅょぁぃぅぇぉッャュョァィゥェォー：！？、。・／」』）\])]/.test(b))penalty+=1
-      if(/[：／\s]/.test(a)||/[（「『]/.test(b))penalty-=.46
-      if(/[のとをがでに、]/.test(a))penalty-=.15
+      if(/[A-Za-z0-9]/.test(a)&&/[A-Za-z0-9]/.test(b))penalty+=.7
+      if(/[（「『〈【(]/.test(a)||/[ッャュョァィゥェォー：！？、。・／」』）\])]/.test(b))penalty+=1
+      if(/[：／\s]/.test(a)||/[（「『]/.test(b))penalty-=.23
       if(penalty<best){best=penalty;at=i}
-      if(current>ideal*1.65)break
+      if(current>ideal*1.7)break
     }
     lines.push(glyphs.splice(0,at).join('').trim())
   }
@@ -192,121 +170,127 @@ function titleLines(c,title,font){
   return lines.filter(Boolean)
 }
 
-function titles(c,p,film,ja,x,w,ink,jp){
-  const primary=ja||!film.zh?film.ja:film.zh
-  const subtitle=!ja&&film.zh&&film.ja!==film.zh?film.ja:''
-  const font=ja||!film.zh?jp:cn
-  const lines=titleLines(c,primary,font)
-  const extra=subtitle?94:0
-  const maxH=370-extra
+function titles(c,p,film,ja,x,width,japanese){
+  const main=ja?film.ja:(film.zh||film.ja)
+  const subtitle=!ja&&film.zh&&film.zh!==film.ja?film.ja:''
+  const font=ja||!film.zh?japanese:cn
+  const lines=titleLines(c,main,font)
+  const block=subtitle?228:301
+  const maxH=Math.min(186,block/(lines.length*1.18-.18))
   c.save()
-  c.fillStyle=ink
   c.font=font
-  const length=Array.from(primary).length
-  c.letterSpacing=(length<=4?20:length<=8?9:3)+'px'
-  c.textBaseline='alphabetic'
-  const metrics=lines.map(line=>c.measureText(line))
-  const ascent=Math.max(...metrics.map(m=>m.actualBoundingBoxAscent||120))
-  const descent=Math.max(...metrics.map(m=>m.actualBoundingBoxDescent||0))
-  const lefts=metrics.map(m=>m.actualBoundingBoxLeft||0)
-  const widths=metrics.map((m,i)=>lefts[i]+m.actualBoundingBoxRight||m.width)
-  const lineH=ascent+descent+37
-  const block=lineH*lines.length-37
-  const scale=Math.min((w-22)/Math.max(...widths),maxH/block,1.33)
-  const top=421-(block*scale+extra)/2
-  c.translate(x+w/2,top)
-  c.scale(scale,scale)
-  lines.forEach((line,i)=>c.fillText(line,lefts[i]-widths[i]/2,ascent+i*lineH))
-  c.restore()
-  if(subtitle)p.text(subtitle,jp,x,top+block*scale+45,w,49,'center',7,.76)
-}
-
-function venueLine(p,accent,show,serial,x,w){
-  p.text(show.venue,'700 110px TicketKaku,'+sans,x,82,w*.77,55,'left',5)
-  accent.text('No. '+serial,print,x+w*.79,86,w*.21,45,'right',2)
-  p.line(x,190,x+w,190,4,.8)
-  p.line(x,203,x+w,203,1.5,.63)
-}
-
-function schedule(p,accent,show,film,watch,ja,x,w){
-  const tags=show.tags.length?show.tags.map(t=>ja&&Object.hasOwn(formatNames,t)?formatNames[t]:t):[ja?'通常上映':'普通场']
-  if(film.count>1)tags.push(ja?watch+'回目 / 全'+film.count+'回':'第 '+watch+' / '+film.count+' 次')
-  const label=tags.join('  ·  ')
-  const used=accent.text(label,details,x+w*.06,661,w*.88,45,'center',3)
-  const gap=Math.min(88,(w-used)*.15)
-  const rule=(w-used)/2-gap
-  if(rule>95){
-    const len=Math.min(105,rule)
-    accent.line(x+rule-len,684,x+rule,684,2.3,.7)
-    accent.line(x+w-rule,684,x+w-rule+len,684,2.3,.7)
+  let h=maxH
+  for(const line of lines){
+    const m=c.measureText(line)
+    h=Math.min(h,width*(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent||140)/(m.width||1))
   }
-  p.line(x,785,x+w,785,3,.78)
-  const {date,start,end}=show
-  const day=new Date(date+'T00:00:00Z').getUTCDay()
-  const weekday=ja?'日月火水木金土'[day]:'周'+'日一二三四五六'[day]
-  const hours=end?start+'–'+(end<=start?(ja?'翌日 ':'次日 '):'')+end:start+(ja?'  開映':'  开场')
-  const printed=p.text(date.replaceAll('-','.'),print,x,871,w*.352,55,'left',3)
-  p.text('('+weekday+')',details,x+printed+18,878,w*.106,41,'left',1,.88)
-  p.line(x+w*.525,860,x+w*.525,934,2,.45)
-  p.text(hours,details,x+w*.589,871,w*.411,55,'right',3)
+  c.restore()
+  const start=383-(h*(lines.length*1.18-.18)+(subtitle?79:0))/2
+  lines.forEach((line,i)=>p.text(line,font,x,start+i*h*1.18,width,h))
+  if(subtitle)p.text(subtitle,japanese===jp?'500 58px '+sans:japanese,x,start+h*(lines.length*1.18-.18)+34,width,45,'left',2,.78)
 }
 
-function stub(c,p,accent,ja,show,random,ink){
-  const x=tear+61,w=W-tear-122
-  const label='700 72px TicketKaku,'+sans
-  p.text(ja?'スクリーン':'影厅',label,x,104,w,39,'center',8,.82)
+function seal(c,ja,random){
+  const stamp=document.createElement('canvas')
+  stamp.width=stamp.height=400
+  const s=stamp.getContext('2d')
+  const vermilion='#a43328'
+  const p=pen(s,vermilion)
+  s.translate(200,200)
+  s.strokeStyle=s.fillStyle=vermilion
+  for(const [r,weight] of [[175,6],[164,2],[119,3]]){
+    s.beginPath();s.lineWidth=weight;s.arc(0,0,r,0,Math.PI*2);s.stroke()
+  }
+  function arcLabel(label,angle){
+    Array.from(label).forEach((letter,i)=>{
+      const a=(i/(label.length-1)-.5)*angle
+      s.save();s.rotate(a)
+      p.text(letter,'bold 34px Arial',-15,-152,30,22,'center')
+      s.restore()
+    })
+  }
+  arcLabel('CINEMA JOURNAL',2.38)
+  for(const side of [-1,1]){
+    s.beginPath()
+    s.lineWidth=2
+    s.arc(0,0,141,side>0 ? .24 : 1.87,side>0 ? 1.27 : Math.PI-.24)
+    s.stroke()
+  }
+  star(s,0,141,10)
+  star(s,-142,5,14);star(s,142,5,14)
+  star(s,0,-64,22);star(s,-46,-61,11);star(s,46,-61,11)
+  p.text(ja?'鑑賞済':'已观影',ja?jp:cn,-102,-29,204,61,'center',7)
+  p.line(-77,47,77,47,3)
+  p.text('2026',print,-56,61,112,29,'center',16)
+  // Broken edges give the impression of dry ink on uncoated stock.
+  s.globalCompositeOperation='destination-out'
+  for(let i=0;i<3000;i++){
+    s.globalAlpha=random()*.92
+    s.fillRect(random()*360-180,random()*360-180,random()*4+.5,random()*3+.5)
+  }
+  c.save()
+  c.translate(tear-215,858)
+  c.rotate(-Math.PI/11)
+  c.globalAlpha=.85
+  c.drawImage(stamp,-146,-146,292,292)
+  c.restore()
+}
+
+function screening(p,show,ja,x,w){
+  const {date,start,end,venue,tags}=show
+  const clock=end ? start+' – '+(end<=start?(ja?'翌日 ':'次日 '):'')+end
+    : start+(ja?'  開映':'  开场')
+  const split=x+w*.47
+  p.line(x,576,x+w,576,3,.7)
+  p.text(date.replaceAll('-','.'),print,x,620,split-x-58,89,'left',3)
+  p.line(split,622,split,707,2,.48)
+  p.text(clock,details,split+58,624,x+w-split-58,81,'right',1)
+  // Leave the lower right clear for the hand-stamped seal.
+  p.text(venue,'700 92px '+sans,x,765,w-302,68)
+  const names=tags.length ? tags.map(t=>ja&&Object.hasOwn(formatNames,t)?formatNames[t]:t)
+    : [ja?'通常上映':'普通场']
+  p.text(names.join('  ·  '),details,x,884,w-302,58,'left',1,.8)
+}
+
+function stub(c,p,ja,show,serial,random){
+  const x=tear+57,w=W-tear-114
+  const label='700 60px '+sans
+  p.text(ja?'スクリーン':'影厅',label,x,93,w,40,'center',5,.76)
   const screen=show.screen||'—'
   const floor=/^(.+?)(（[^）]+）)$/.exec(screen)
   if(floor){
-    p.text(floor[1],details,x,211,w,61,'center',2)
-    p.text(floor[2],details,x,288,w,38,'center')
-  }else p.text(screen,details,x,200,w,128,'center',2)
-  p.line(x+40,410,x+w-40,410,2,.48)
+    p.text(floor[1],details,x,194,w,64,'center',2)
+    p.text(floor[2],details,x,281,w,39,'center')
+  }else p.text(screen,details,x,191,w,128,'center',2)
+  p.line(x,390,x+w,390,2,.48)
+  p.text(ja?'座席':'座位',label,x,459,w,40,'center',5,.76)
   const seats=show.seats.length?show.seats:['—']
-  p.text(ja?'座席':'座位',label,x,484,w,39,'center',8,.82)
   const cols=seats.length<3?1:Math.ceil(Math.sqrt(seats.length))
   const rows=Math.ceil(seats.length/cols)
-  const gap=Math.min(18,68/rows),cellW=(w+gap)/cols,cellH=(170+gap)/rows
+  const gap=Math.min(14,68/rows),cellW=(w+gap)/cols,cellH=(164+gap)/rows
   seats.forEach((seat,i)=>{
     const row=Math.floor(i/cols),num=Math.min(cols,seats.length-row*cols)
     const left=x+(i%cols+(cols-num)/2)*cellW
-    const height=Math.min(131,cellH-gap)
-    accent.text(seat,details,left,563+row*cellH+(cellH-gap-height)/2,cellW-gap,height,'center',2)
+    p.text(seat,details,left,546+row*cellH,cellW-gap,cellH-gap,'center',3)
   })
-  p.line(x,785,x+w,785,3,.78)
   c.save()
-  c.fillStyle=ink
-  c.globalAlpha=.87
-  for(let bar=x;bar<x+w-7;){
-    const n=2+Math.floor(random()*8)
-    c.fillRect(bar,853,n,85)
-    bar+=n+2+Math.floor(random()*6)
+  c.globalAlpha=.93
+  for(let bar=x;bar<x+w-12;){
+    const n=2+Math.floor(random()*9)
+    c.fillRect(bar,768,n,96)
+    bar+=n+3+Math.floor(random()*6)
   }
   c.restore()
+  p.text('C26 – '+serial,'bold 50px monospace',x,907,w,37,'center',5)
 }
 
-function perforate(c,p){
-  // Real cut-outs and a fine crease along the detachable edge.
-  p.line(tear,54,tear,H-54,2.5,.44,[13,11])
-  c.save()
-  c.globalCompositeOperation='destination-out'
-  c.fillStyle='#000'
-  for(const cy of [0,H]){
-    c.beginPath();c.arc(tear,cy,34,0,Math.PI*2);c.fill()
-  }
-  for(let y=51;y<H-40;y+=24)c.fillRect(tear-2.4,y,4.8,10)
-  for(let y=14;y<H-9;y+=14){
-    c.beginPath();c.arc(W,y,4.7,0,Math.PI*2);c.fill()
-  }
-  c.restore()
-}
-
-export async function renderMemento({film,show,serial,watch,ja=false,typeface='kaku',paper='#f4eddd',ink='#282621',dye='#84392b'}){
-  const jp=typeface==='mincho'?mincho:kaku
+export async function renderMemento({film,show,serial,watch,ja=false,typeface='classic',paper='#ffe1ab',ink='#312117'}){
+  const japanese=typeface==='kaku'?'700 150px TicketKaku,"Yu Gothic",sans-serif':
+    typeface==='mincho'?'600 150px TicketJP,"Yu Mincho",serif':jp
   const picture=artwork(film.poster,film.poster===show.ticketPoster)
   if(document.fonts)await Promise.allSettled([
-    document.fonts.load(print,'No. 0123456789'),
-    document.fonts.load(kaku,show.venue),document.fonts.load(jp,film.ja),...(!ja&&film.zh?[document.fonts.load(cn,film.zh)]:[])
+    document.fonts.load(print,'0123456789'),document.fonts.load(slant,'2026'),
+    document.fonts.load(japanese,film.ja),document.fonts.load(ja?jp:cn,ja?'鑑賞済':'已观影')
   ])
   let photo=await picture
   const missingEdition=!photo&&!!film.basePoster
@@ -327,19 +311,10 @@ export async function renderMemento({film,show,serial,watch,ja=false,typeface='k
   const x=posterW+86,w=tear-x-86
   c.save()
   c.beginPath()
-  if(c.roundRect)c.roundRect(0,0,W,H,9)
+  if(c.roundRect)c.roundRect(0,0,W,H,44)
   else c.rect(0,0,W,H)
   c.clip()
-  c.fillStyle=paper
-  c.fillRect(0,0,W,H)
-  c.fillStyle='#7862440a'
-  c.fillRect(tear,0,W-tear,H)
-  const light=c.createLinearGradient(0,0,W,H)
-  light.addColorStop(0,'#fffdf52b')
-  light.addColorStop(.62,'#fff9ec08')
-  light.addColorStop(1,'#794b200e')
-  c.fillStyle=light
-  c.fillRect(0,0,W,H)
+  paperStock(c,paper,ink,random)
   if(photo&&H*photo.naturalWidth/photo.naturalHeight>840){
     const srcW=posterW*photo.naturalHeight/H
     c.drawImage(photo,(photo.naturalWidth-srcW)/2,0,srcW,photo.naturalHeight,0,0,posterW,H)
@@ -347,15 +322,33 @@ export async function renderMemento({film,show,serial,watch,ja=false,typeface='k
   else{
     c.fillStyle=ink
     c.fillRect(0,0,posterW,H)
-    pen(c,paper).text(serial,print,80,431,posterW-160,162,'center')
+    reel(c,posterW*.49,H*.38,124,paper)
+    pen(c,paper).text(serial,print,80,602,posterW-160,103,'center',15)
+    pen(c,paper).text('2026',slant,80,743,posterW-160,68,'center')
   }
-  const accent=pen(c,dye)
-  venueLine(p,accent,show,serial,x,w)
-  titles(c,p,film,ja,x,w,ink,jp)
-  schedule(p,accent,show,film,watch,ja,x,w)
-  stub(c,p,accent,ja,show,random,ink)
-  finishPaper(c,random,posterW)
+  p.line(posterW,0,posterW,H,4,.9)
+  p.line(tear,66,tear,H-66,3,.6,[14,13])
+  c.fillStyle=ink
+  reel(c,x+39,98,39,ink)
+  if(film.count>1){
+    const repeat=(ja?'鑑賞  ':'观影  ')+watch+' / '+film.count
+    p.text(repeat,details,x+150,77,w-475,43,'center',3,.8)
+  }
+  p.text('2026',slant,x+w-313,53,313,89,'right')
+  p.line(x,178,x+w,178,4,.85)
+  p.line(x,190,x+w,190,1.5,.8)
+  titles(c,p,film,ja,x,w,japanese)
+  screening(p,show,ja,x,w)
+  seal(c,ja,random)
+  c.fillStyle=ink
+  stub(c,p,ja,show,serial,random)
   c.restore()
-  perforate(c,p)
+  // Real transparency lets the cuts show any background behind the PNG.
+  c.globalCompositeOperation='destination-out'
+  c.fillStyle='#000'
+  for(const [cx,cy,r] of [[tear,0,47],[tear,H,47],[0,H/2,30],[W,H/2,30]]){
+    c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);c.fill()
+  }
+  c.globalCompositeOperation='source-over'
   return canvas
 }

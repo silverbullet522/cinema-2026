@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {ticketBook} from './tickets.mjs'
-import {ticketFilename} from './ticket-pack.mjs'
+import {ticketFilename} from './ticket-pack.mjs?v=12'
 import {imprint} from './album.mjs'
 import {groupTickets} from './stitch.mjs'
-import {albumLayout,sheetSize,renderSheet} from './contact-sheet.mjs'
+import {albumLayout,sheetSize,renderSheet} from './contact-sheet.mjs?v=12'
 
 const films = [
   {id:'sky',zh:'云/与海?',ja:'雲と海'},
@@ -48,14 +48,36 @@ test('repeat screenings have distinct safe filenames in the chosen language',()=
   assert.equal(ticketFilename(book.entry(again.id),true),'003 2026-04-11 2030 雲と海.png')
 })
 
+test('classic is the default and four full tickets match the original strip exactly',()=>{
+  const four=albumLayout(4)
+  assert.deepEqual(four,albumLayout(4,1,undefined,'classic'))
+  assert.deepEqual(sheetSize(4),{width:2792,height:4376})
+  assert.deepEqual([four.w,four.h],[2680,1024])
+  assert.deepEqual(four.positions,[{x:56,y:56},{x:56,y:1136},{x:56,y:2216},{x:56,y:3296}])
+  assert.deepEqual(sheetSize(4,2),{width:5528,height:2216})
+  assert.deepEqual(sheetSize(1,2),{width:2792,height:1136})
+})
+
+test('classic scales the same 56px gap on every side, between rows and between columns',()=>{
+  for(const count of [1,2,3,4,39,100])for(const columns of [1,2]){
+    const {w,h,cols,width,height,left,right,head,foot,gutter,gap,positions}=albumLayout(count,columns)
+    assert.deepEqual([left,right,head,foot,gutter,gap],Array(6).fill(Math.round(w*56/2680)))
+    assert.equal(width,cols*w+(cols+1)*gap)
+    assert.equal(height,Math.ceil(count/cols)*(h+gap)+gap)
+    assert.equal(positions.at(-1).y+h+gap,height)
+    if(cols===2&&count%2)assert(Math.abs(2*positions.at(-1).x+w-width)<=1)
+    if(cols===2)assert.equal(positions[1].x,positions[0].x+w+gap)
+  }
+})
+
 test('short albums reserve a header, footer and wider left margin for the spine',()=>{
   assert.deepEqual(sheetSize(0),{width:0,height:0})
   assert.deepEqual(sheetSize(1,2),sheetSize(1))
-  const single = albumLayout(1,2)
+  const single = albumLayout(1,2,undefined,'night')
   assert.equal(single.cols,1)
   assert.deepEqual([single.w,single.h],[2680,1024])
   for (const columns of [1,2]) {
-    const {width,height,w,h,head,foot,left,right,positions} = albumLayout(4,columns)
+    const {width,height,w,h,head,foot,left,right,positions} = albumLayout(4,columns,undefined,'night')
     assert(head>0 && foot>0 && left>right && right>0)
     assert.deepEqual(positions[0],{x:left,y:head})
     assert.equal(positions.at(-1).y+h,height-foot)
@@ -65,18 +87,18 @@ test('short albums reserve a header, footer and wider left margin for the spine'
 
 test('an odd final ticket is centered between the spine margin and the right margin',()=>{
   for (const count of [3,15,57]) {
-    const {width,w,left,right,positions} = albumLayout(count,2)
+    const {width,w,left,right,positions} = albumLayout(count,2,undefined,'night')
     const last = positions.at(-1)
     assert(Math.abs((last.x-left)-(width-right-last.x-w))<=1)
     assert(last.y>positions.at(-2).y)
-    assert.deepEqual(sheetSize(count,2),sheetSize(count+1,2))
+    assert.deepEqual(sheetSize(count,2,'night'),sheetSize(count+1,2,'night'))
   }
 })
 
 test('long albums fit the mobile limits without clipping or overlapping any ticket',()=>{
   for (const count of [7,32,57,120,250]) for (const columns of [1,2]) {
-    const {width,height,w,h,cols,left,right,head,foot,gap,gutter,positions} = albumLayout(count,columns)
-    assert.deepEqual(sheetSize(count,columns),{width,height})
+    const {width,height,w,h,cols,left,right,head,foot,gap,gutter,positions} = albumLayout(count,columns,undefined,'night')
+    assert.deepEqual(sheetSize(count,columns,'night'),{width,height})
     assert.equal(cols,columns)
     assert.equal(positions.length,count)
     assert([width,height,w,h,gap,gutter].every(n=>Number.isInteger(n) && n>0))
@@ -152,7 +174,7 @@ test('monthly export skips empty months and preserves chosen order inside each g
   assert.deepEqual(groupTickets([jan],'month'),[[jan]])
   const nextYear={serial:'006',show:{date:'2027-01-01'}}
   assert.deepEqual(groupTickets([nextYear,jan],'month','old'),[[jan],[nextYear]])
-  for(const theme of ['simple','night','wine','pine'])for(const columns of [1,2]){
+  for(const theme of ['classic','simple','night','wine','pine'])for(const columns of [1,2]){
     for(const group of groupTickets(picked,'month')){
       const plan=albumLayout(group.length,columns,undefined,theme)
       assert.equal(plan.positions.length,group.length)

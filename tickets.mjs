@@ -3,13 +3,13 @@ import {formats} from './model.mjs?v=3'
 
 // Each film keeps the same paper colour across its different poster editions.
 const stocks=[
-  ['#f2e9d7','#26221e','#87402c'],
-  ['#eceee5','#1f2724','#29594f'],
-  ['#f3e8de','#28221e','#883f3a'],
-  ['#ebece7','#1d252a','#334d67'],
-  ['#f0eae1','#29242b','#644356'],
-  ['#f5efdf','#282621','#813927'],
-  ['#f1e6d3','#2a231e','#88402a']
+  ['#ffe1ae','#39250f','#ae471e'],
+  ['#cfe3de','#152f31','#22726c'],
+  ['#f4d7d3','#3e1d22','#ad3840'],
+  ['#d2e3f3','#142a45','#295b97'],
+  ['#e6dcf4','#2a213c','#6d4290'],
+  ['#f6e9ce','#382a1a','#ab3e29'],
+  ['#f8caaa','#49251e','#a62f1c']
 ]
 const colors=[1,0,2,3,4,6,5,1,5,3,2,4,0,5,3,1,6,0,2,5,3,1,6,5,4,3,0,2,5,3,1,0,4,3,2]
 export function stock(id){
@@ -53,7 +53,7 @@ export function screeningFilm(f,show,watch){
  const source=show.ticketPoster||choice.source
  return source==='main'||source===f.poster?f:{...f,poster:source,basePoster:f.poster}
 }
-export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,mini,term,esc,ticketFace=()=>"kaku"}){
+export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,mini,term,esc,ticketFace=()=>'classic'}){
  const records=press(shows)
  const byId=new Map(shows.map(s=>[s.id,s]))
  function entry(id){

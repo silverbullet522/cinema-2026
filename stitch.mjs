@@ -131,7 +131,8 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
       <div class="overline">2026 &nbsp; / &nbsp; ${byMonth?tr("按月导出","月別に保存"):tr("观影票根","映画半券")}</div>
       <h2 id="modalTitle">${heading}</h2>
       <div class="layout-switch sheet-style" role="group" aria-label="${tr('拼图样式','スタイル')}">
-        <button data-style="simple" aria-pressed="true">${tr('简约','シンプル')}</button>
+        <button data-style="classic" aria-pressed="true">${tr('经典','クラシック')}</button>
+        <button data-style="simple" aria-pressed="false">${tr('简约','シンプル')}</button>
         <button data-style="album" aria-pressed="false">${tr('收藏册','アルバム')}</button>
       </div>
       <div class="cover-options" hidden>
@@ -200,7 +201,7 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
   const controls=pane.querySelectorAll('.layout-switch,.cover-options,section>.select,.batch-size')
   const process=frame.querySelector('.sheet-progress')
   const progress=process.querySelector('progress')
-  let columns=1,cover='night',controller,src,timer,page=0,zipSrc
+  let columns=1,style='classic',cover='night',controller,src,timer,page=0,zipSrc
   const dispose=()=>{
    clearTimeout(timer)
    controller?.abort()
@@ -213,9 +214,9 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
   box.addEventListener('close',dispose,{once:true})
   async function compose(){
    dispose()
-   const simple=coverOptions.hidden
-   const theme=simple?'simple':cover
-   const title=simple?'':name.value.trim()
+   const album=style==='album'
+   const theme=album?cover:style
+   const title=album?name.value.trim():''
    const monthly=quantity.value==='month'
    const groups=groupTickets(input,monthly?'month':+quantity.value,select.value)
    const months=monthly?groups.map(group=>monthKey(group[0])):undefined
@@ -233,7 +234,7 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
    const report=(count,total)=>{
     if(!current())return
     progress.max=total;progress.value=count
-    process.querySelector('b').textContent=(simple?tr('正在拼接','作成中'):tr('正在装订','製本中'))+'  '+count+' / '+total
+    process.querySelector('b').textContent=(album?tr('正在装订','製本中'):tr('正在拼接','作成中'))+'  '+count+' / '+total
    }
    const describe=({width,height})=>period+items.length+tr(' 张票根','枚')+'  ·  PNG  ·  '+width+' × '+height
    frame.setAttribute('aria-busy','true')
@@ -242,7 +243,7 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
    process.hidden=false;report(0,items.length)
    try{
     const [{renderSheet,sheetSize},{timeStamp,packSheets}]=await Promise.all([
-     import('./contact-sheet.mjs?v=11'),import('./ticket-pack.mjs?v=11')
+     import('./contact-sheet.mjs?v=12'),import('./ticket-pack.mjs?v=12')
     ])
     if(!current())return
     status.textContent=describe(sheetSize(items.length,columns,theme))
@@ -251,7 +252,7 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
     if(!current())return
     src=URL.createObjectURL(result.blob)
     const preview=new Image()
-    preview.alt=(simple?heading:(title||albumName))+' · '+period+items.length+tr(' 张票根','枚')
+    preview.alt=(album?(title||albumName):heading)+' · '+period+items.length+tr(' 张票根','枚')
     preview.src=src;await preview.decode()
     if(!current())return
     status.textContent=describe(result)
@@ -319,9 +320,9 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
    }
   }
   for(const b of styles)b.onclick=()=>{
-   const simple=b.dataset.style==='simple'
-   if(simple===coverOptions.hidden)return
-   coverOptions.hidden=simple
+   if(style===b.dataset.style)return
+   style=b.dataset.style
+   coverOptions.hidden=style!=='album'
    styles.forEach(item=>item.setAttribute('aria-pressed',String(item===b)))
    compose()
   }
@@ -355,5 +356,5 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
  document.addEventListener('keydown',e=>{
   if(active&&e.key==='Escape'&&!box.open){active=false;chosen.clear();update()}
  })
- return {action,setRows,leave}
+ return {action,setRows,leave,preview}
 }
