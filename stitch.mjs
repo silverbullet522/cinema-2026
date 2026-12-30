@@ -1,3 +1,13 @@
+// Sort once before splitting, so the last image also respects the chosen order.
+export function groupTickets(input,quantity,order='chosen'){
+ if(!Number.isInteger(quantity)||quantity<1)throw new RangeError('Invalid number of tickets per image')
+ const items=[...input]
+ if(order!=='chosen')items.sort((a,b)=>(+a.serial- +b.serial)*(order==='old'?1:-1))
+ const groups=[]
+ for(let i=0;i<items.length;i+=quantity)groups.push(items.slice(i,i+quantity))
+ return groups
+}
+
 // A selection is keyed by screening, so two visits to the same film stay separate.
 // A filter changes the visible rows only, never the order already picked.
 export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
@@ -120,6 +130,20 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
        ${orderLabel('old',tr('最早在前','古い順'))}
        ${orderLabel('new',tr('最新在前','新しい順'))}
       </select>${ico('down',14)}</label>
+      <div class="batch-size">
+       <label class="select">
+        <span>${tr('每张图','1画像に')}</span>
+        <select aria-label="${tr('每张图的票根数量','1画像のチケット枚数')}">
+         ${orderLabel(n,tr('全部 '+n+' 张','全'+n+'枚'))}
+         ${Array.from({length:n-1},(_,i)=>orderLabel(i+1,(i+1)+tr(' 张','枚'))).join('')}
+        </select>${ico('down',14)}
+       </label>
+       <div class="sheet-pager" hidden>
+        <button aria-label="${tr('上一张拼图','前の画像')}">${ico('left',16)}</button>
+        <b aria-live="polite"></b>
+        <button aria-label="${tr('下一张拼图','次の画像')}">${ico('right',16)}</button>
+       </div>
+      </div>
       <p class="sheet-size" role="status"></p>
       <div class="sheet-save"></div>
       <small>${tr('拼图包含每场的时间、影院、影厅和座位。','日時・映画館・スクリーン・座席が画像に含まれます。')}</small>
@@ -149,14 +173,18 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
   const styles=[...pane.querySelectorAll('[data-style]')]
   const coverOptions=pane.querySelector('.cover-options')
   const name=pane.querySelector('.album-name input')
-  const select=pane.querySelector('select')
+  const [select,quantity]=pane.querySelectorAll('select')
+  const pager=pane.querySelector('.sheet-pager')
+  const [prev,next]=pager.querySelectorAll('button')
+  const controls=pane.querySelectorAll('.layout-switch,.cover-options,section>.select,.batch-size')
   const process=frame.querySelector('.sheet-progress')
   const progress=process.querySelector('progress')
-  let columns=1,cover='night',controller,src,timer
+  let columns=1,cover='night',controller,src,timer,page=0,zipSrc
   const dispose=()=>{
    clearTimeout(timer)
    controller?.abort()
    if(src){URL.revokeObjectURL(src);src=null}
+   if(zipSrc){URL.revokeObjectURL(zipSrc);zipSrc=null}
    zoom.hidden=true
    magnify(false)
    surface.replaceChildren()
@@ -167,37 +195,91 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
    const simple=coverOptions.hidden
    const theme=simple?'simple':cover
    const title=simple?'':name.value.trim()
-   const items=[...input]
-   if(select.value!=='chosen')items.sort((a,b)=>(+a.serial- +b.serial)*(select.value==='old'?1:-1))
+   const groups=groupTickets(input,+quantity.value,select.value)
+   const count=groups.length,items=groups[page],batch=count>1
+   const label=batch?tr('批量导出 '+count+' 张图 · ZIP',count+'画像を一括保存 · ZIP'):tr('保存拼图','画像を保存')
+   pager.hidden=!batch
+   pager.querySelector('b').textContent=(page+1)+' / '+count
+   prev.disabled=page===0
+   next.disabled=page===count-1
    controller=new AbortController()
    const signal=controller.signal
    const current=()=>!signal.aborted&&pane.isConnected&&box.open
    const report=(count,total)=>{
     if(!current())return
-    progress.value=count
+    progress.max=total;progress.value=count
     process.querySelector('b').textContent=(simple?tr('正在拼接','作成中'):tr('正在装订','製本中'))+'  '+count+' / '+total
    }
-   const describe=({width,height})=>n+tr(' 张票根','枚')+'  ·  PNG  ·  '+width+' × '+height
+   const describe=({width,height})=>items.length+tr(' 张票根','枚')+'  ·  PNG  ·  '+width+' × '+height
    frame.setAttribute('aria-busy','true')
    frame.scrollTop=0
-   download.innerHTML=`<button class="primary" disabled>${ico('save')}${tr('保存拼图','画像を保存')}</button>`
-   process.hidden=false;report(0,n)
+   download.innerHTML=`<button class="primary" disabled>${ico('save')}${label}</button>`
+   process.hidden=false;report(0,items.length)
    try{
-    const {renderSheet,sheetSize}=await import('./contact-sheet.mjs?v=7')
+    const [{renderSheet,sheetSize},{timeStamp,packSheets}]=await Promise.all([
+     import('./contact-sheet.mjs?v=8'),import('./ticket-pack.mjs?v=8')
+    ])
     if(!current())return
-    status.textContent=describe(sheetSize(n,columns,theme))
-    const result=await renderSheet({entries:items,ja,columns,signal,progress:report,theme,title})
+    status.textContent=describe(sheetSize(items.length,columns,theme))
+    const settings={ja,columns,signal,theme,title}
+    const result=await renderSheet({...settings,entries:items,progress:report})
     if(!current())return
     src=URL.createObjectURL(result.blob)
     const preview=new Image()
-    preview.alt=(simple?heading:(title||albumName))+' · '+n+tr(' 张票根','枚')
+    preview.alt=(simple?heading:(title||albumName))+' · '+items.length+tr(' 张票根','枚')
     preview.src=src;await preview.decode()
     if(!current())return
     status.textContent=describe(result)
     surface.classList.toggle('fit-album',result.height/result.width<2.05)
     surface.append(preview)
     zoom.hidden=false
-    download.innerHTML=`<a class="primary" download="CineLog-2026-Album-${theme}-${n}-${columns}col-${ja?'ja':'zh'}.png" href="${src}">${ico('save')}${tr('保存拼图','画像を保存')}</a>`
+    if(!batch){
+     download.innerHTML=`<a class="primary" download="${timeStamp()}.png" href="${src}">${ico('save')}${label}</a>`
+     const link=download.querySelector('a')
+     link.onclick=()=>{link.download=timeStamp()+'.png'}
+     return
+    }
+    const run=download.querySelector('button')
+    run.disabled=false
+    run.onclick=async()=>{
+     run.disabled=true
+     for(const el of controls)el.inert=true
+     const at=new Date()
+     const update=(i,done)=>{if(current()){
+      status.textContent=tr('正在导出第 '+(i+1)+' / '+count+' 张图','書き出し中 '+(i+1)+' / '+count)
+      run.textContent=tr('已完成 ','作成済み ')+(i*Number(quantity.value)+done)+' / '+n
+     }}
+     try{
+      const make=await packSheets({count,signal,render:async i=>{
+       update(i,0)
+       if(i===page){update(i,items.length);return result.blob}
+       const sheet=await renderSheet({...settings,entries:groups[i],progress:done=>update(i,done)})
+       return sheet.blob
+      }})
+      if(!current())return
+      // Only assemble the headers when saving. A second click can reuse all
+      // the encoded PNG data, with fresh timestamps both inside and outside.
+      const save=document.createElement('a')
+      save.className='primary'
+      save.innerHTML=ico('save')+tr('下载 ZIP · '+count+' 张图','ZIP を保存 · '+count+'画像')
+      const prepare=date=>{
+       if(zipSrc)URL.revokeObjectURL(zipSrc)
+       zipSrc=URL.createObjectURL(make(date))
+       save.href=zipSrc;save.download=timeStamp(date)+'.zip'
+      }
+      prepare(at)
+      status.textContent=tr(n+' 张票根 · '+count+' 张拼图',n+'枚 · '+count+'画像')
+      download.replaceChildren(save)
+      save.click()
+      save.onclick=()=>prepare(new Date())
+     }catch{
+      if(!current())return
+      status.textContent=tr('导出失败，请重试。','保存できませんでした。再試行してください。')
+      run.disabled=false;run.textContent=label
+     }finally{
+      for(const el of controls)el.inert=false
+     }
+    }
    }catch{
     if(!current())return
     status.textContent=tr('拼接失败，请重试或减少张数。','作成できませんでした。枚数を減らすか、もう一度お試しください。')
@@ -236,7 +318,9 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
    buttons.forEach(item=>item.setAttribute('aria-pressed',String(item===b)))
    compose()
   }
-  select.onchange=compose
+  select.onchange=quantity.onchange=()=>{page=0;compose()}
+  prev.onclick=()=>{if(page>0){page--;compose()}}
+  next.onclick=()=>{if(!next.disabled){page++;compose()}}
   compose()
  }
  document.addEventListener('keydown',e=>{

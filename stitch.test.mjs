@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {ticketBook} from './tickets.mjs'
 import {ticketFilename} from './ticket-pack.mjs'
 import {imprint} from './album.mjs'
+import {groupTickets} from './stitch.mjs'
 import {albumLayout,sheetSize,renderSheet} from './contact-sheet.mjs'
 
 const films = [
@@ -125,4 +126,16 @@ test('minimal collages have equal small margins and no cover or footer area',()=
     assert.equal(positions.at(-1).y+h+foot,height)
     if(columns===2&&count%2)assert(Math.abs(2*positions.at(-1).x+w-width)<=1)
   }
+})
+
+test('batch export sorts before splitting and keeps the final partial image',()=>{
+  const items=Array.from({length:39},(_,i)=>({serial:String(39-i).padStart(3,'0')}))
+  const groups=groupTickets(items,6,'old')
+  assert.deepEqual(groups.map(g=>g.length),[6,6,6,6,6,6,3])
+  assert.deepEqual(groups.flat(),[...items].reverse())
+  assert.deepEqual(groupTickets(items,2,'new').at(-1),[{serial:'001'}])
+  assert.deepEqual(groupTickets(items,39),[items])
+  assert.deepEqual(groupTickets(items,1).flat(),items)
+  assert.deepEqual(groupTickets([items[2],items[0],items[1]],2),[[items[2],items[0]],[items[1]]])
+  for(const n of [0,-1,1.5,NaN])assert.throws(()=>groupTickets(items,n),RangeError)
 })

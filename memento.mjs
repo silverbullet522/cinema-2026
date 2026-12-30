@@ -302,7 +302,7 @@ export async function renderMemento({film,show,serial,watch,ja=false,paper='#ffe
   for(const ch of film.id+serial)seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0
   const random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
   const p=pen(c,ink)
-  const posterW=photo?Math.min(770,Math.round(H*photo.naturalWidth/photo.naturalHeight)):724
+  const posterW=photo?Math.min(840,Math.round(H*photo.naturalWidth/photo.naturalHeight)):724
   const x=posterW+86,w=tear-x-86
   c.save()
   c.beginPath()
@@ -310,7 +310,7 @@ export async function renderMemento({film,show,serial,watch,ja=false,paper='#ffe
   else c.rect(0,0,W,H)
   c.clip()
   paperStock(c,paper,ink,random)
-  if(photo&&H*photo.naturalWidth/photo.naturalHeight>770){
+  if(photo&&H*photo.naturalWidth/photo.naturalHeight>840){
     const srcW=posterW*photo.naturalHeight/H
     c.drawImage(photo,(photo.naturalWidth-srcW)/2,0,srcW,photo.naturalHeight,0,0,posterW,H)
   }else if(photo)c.drawImage(photo,0,0,posterW,H)

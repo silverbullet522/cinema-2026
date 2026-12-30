@@ -1,5 +1,5 @@
 import {ticketBook,posterOptions} from './tickets.mjs?v=7'
-import {createPicker} from './stitch.mjs?v=7'
+import {createPicker} from './stitch.mjs?v=8'
 import {recap} from './recap.mjs?v=3'
 import {summarize,formats,minutes,seal,unseal} from './model.mjs?v=3'
 import {desktop,canEdit,latest,publish,openCloud,SyncError} from './sync.mjs?v=7'
@@ -350,8 +350,8 @@ async function keepsake(id){
  const current=()=>box.open&&target.isConnected
  let canvas
  try{
-  const {renderMemento}=await import('./memento.mjs?v=7')
-  const {ticketFilename}=await import('./ticket-pack.mjs?v=7')
+  const {renderMemento}=await import('./memento.mjs?v=8')
+  const {timeStamp}=await import('./ticket-pack.mjs?v=8')
   if(!current())return
   canvas=await renderMemento({...entry,ja})
   if(!current())return
@@ -362,7 +362,8 @@ async function keepsake(id){
   box.addEventListener('close',()=>URL.revokeObjectURL(src),{once:true})
   target.innerHTML=`<img alt="${esc(title(f))} · ${esc(show.date)} ${esc(show.start)} · ${esc(show.venue)} · ${esc(show.screen)} · ${esc(show.seats.join(' / '))}" src="${src}">`
   target.setAttribute('aria-busy','false')
-  $('.receive').innerHTML=`<a class="primary" href="${src}" download="${esc(ticketFilename(entry,ja))}">${ico('save',17)}${tr('保存纪念票','チケットを保存')}</a><small>PNG · ${canvas.width} × ${canvas.height}</small>`
+  $('.receive').innerHTML=`<a class="primary" href="${src}" download="${timeStamp()}.png">${ico('save',17)}${tr('保存纪念票','チケットを保存')}</a><small>PNG · ${canvas.width} × ${canvas.height}</small>`
+  $('.receive a').onclick=e=>{e.currentTarget.download=timeStamp()+'.png'}
   if(canvas.dataset.posterFallback==='true')$('.print-bottom p').textContent=tr('海报未载入，使用胶卷图案。','ポスターの代わりにフィルム柄を使用しています。')
   if(canvas.dataset.posterFallback==='main')$('.print-bottom p').textContent=tr('本场海报未载入，已使用主海报。','この回のポスターを読み込めないため、メイン画像を使用しました。')
  }catch{
@@ -421,13 +422,14 @@ async function printCollection(){
   pane.querySelector('[role=status]').textContent=tr('正在印制','印刷中')+'   '+done+' / '+total
  }
  try{
-  const {packTickets}=await import('./ticket-pack.mjs?v=7')
+  const {packTickets,timeStamp}=await import('./ticket-pack.mjs?v=8')
   const zip=await packTickets({entries,ja,progress,signal:signal.signal})
   if(!box.open||!pane.isConnected)return
   const src=URL.createObjectURL(zip)
   box.addEventListener('close',()=>URL.revokeObjectURL(src),{once:true})
   pane.querySelector('[role=status]').textContent=entries.length+tr(' 张纪念票','枚')+'  ·  ZIP  ·  '+(zip.size/1048576).toFixed(1)+' MB'
-  $('.batch-link').innerHTML=`<a class="primary" download="CineLog-2026-Screenings-${ja?'ja':'zh'}.zip" href="${src}">${ico('save',18)}${tr('保存全套纪念票','全ての記念券を保存')}</a>`
+  $('.batch-link').innerHTML=`<a class="primary" download="${timeStamp()}.zip" href="${src}">${ico('save',18)}${tr('保存全套纪念票','全ての記念券を保存')}</a>`
+  $('.batch-link a').onclick=e=>{e.currentTarget.download=timeStamp()+'.zip'}
  }catch{
   if(pane.isConnected&&box.open&&!signal.signal.aborted){
    pane.querySelector('[role=status]').textContent=tr('生成失败，请重试或逐张保存。','作成に失敗しました。再試行するか1枚ずつ保存してください。')

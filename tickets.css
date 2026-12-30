@@ -379,6 +379,16 @@ dialog.sheet-dialog{width:min(94%,1030px);background:linear-gradient(127deg,#222
 .sheet-style [data-style=album][aria-pressed=true]{background:#f8c876;color:#231b12}
 #edition-url small{color:var(--muted);line-height:1.5}
 .sheet-pane .select{margin-top:12px;font-size:14px}
+.batch-size{display:flex;gap:10px;margin-top:12px;align-items:center}
+.sheet-pane .batch-size .select{margin-top:0;min-width:0;flex:1;white-space:nowrap}
+.sheet-pane .batch-size select{flex:1;width:0;padding-left:9px;padding-right:25px}
+.batch-size label span{padding-left:12px;font-size:13px;color:var(--muted)}
+.sheet-pager{display:flex;align-items:center;gap:6px}
+.sheet-pager b{font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--paper)}
+.sheet-pager button{display:grid;place-items:center;width:29px;height:36px;border:1px solid var(--line);border-radius:8px}
+.sheet-pager button:not(:disabled):hover{color:var(--gold);border-color:var(--gold)}
+.sheet-pager button:disabled{opacity:.35}
+.sheet-pane section [inert]{opacity:.65}
 .sheet-size{font-size:13px;letter-spacing:.025em;color:#bec3ce;margin:22px 0 12px;text-align:center}
 .sheet-save .primary{width:100%;min-height:45px}
 .sheet-pane small{display:block;margin-top:15px;font-size:12px;line-height:1.6;color:var(--muted)}
@@ -401,6 +411,10 @@ dialog.sheet-dialog{width:min(94%,1030px);background:linear-gradient(127deg,#222
  .sheet-frame{--view:clamp(524px,70dvh,790px);--rim:14px}
  .swatches button{gap:4px;font-size:12px}
  .sheet-pane .overline{letter-spacing:.12em}
+ .batch-size,.sheet-pager{gap:4px}
+ .sheet-pager button{width:25px}
+ .batch-size label span{padding-left:6px;font-size:12px}
+ .sheet-pane .batch-size select{font-size:13px;padding-inline:6px 22px}
  .ticket-tools [data-do=pack] span{display:none}
 }
 @media(max-width:700px){
@@ -426,8 +440,12 @@ dialog.sheet-dialog{width:min(94%,1030px);background:linear-gradient(127deg,#222
  .sheet-pane section{width:100%;padding:12px 16px 16px}
  .swatches,.album-name{margin-bottom:9px}
  .sheet-style{margin-bottom:9px}
- .sheet-view:has(+ section .cover-options:not([hidden])) .sheet-frame{--view:clamp(146px,calc(87dvh - 430px),419px)}
- .sheet-view:has(+ section .cover-options[hidden]) .sheet-frame{--view:clamp(179px,calc(87dvh - 337px),497px)}
+ .sheet-view:has(+ section .cover-options:not([hidden])) .sheet-frame{--view:clamp(157px,calc(87dvh - 479px),419px)}
+ .sheet-view:has(+ section .cover-options[hidden]) .sheet-frame{--view:clamp(179px,calc(87dvh - 384px),497px)}
+ .batch-size{margin-top:9px;gap:9px}
+ .batch-size label span{padding-left:10px}
+ .sheet-pager button{width:32px}
+ .sheet-pane .batch-size .select{margin-top:0}
  .swatches button{min-height:38px;font-size:13px;gap:7px}
  .album-name{min-height:37px}
  .album-name input{font-size:16px}
