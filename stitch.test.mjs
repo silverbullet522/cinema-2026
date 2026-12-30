@@ -187,7 +187,7 @@ test('classic and simple share contact shadows on either background while keepin
       ctx.draws.forEach(({rect,shadow},i)=>{
         const {x,y}=plan.positions[i]
         assert.deepEqual(rect,[x,y,plan.w,plan.h])
-        assert.deepEqual(shadow,['rgba(48,40,30,0.17)',plan.h*.012,plan.h*.024])
+        assert.deepEqual(shadow,[black?'rgba(0,0,0,0.78)':'rgba(48,40,30,0.17)',plan.h*.012,plan.h*.024])
       })
     }
   }

@@ -1,5 +1,5 @@
 import {ticketBook,posterOptions,ticketTexture,texturePicker,bindTexture} from './tickets.mjs?v=13'
-import {createPicker} from './stitch.mjs?v=13'
+import {createPicker} from './stitch.mjs?v=14'
 import {recap} from './recap.mjs?v=3'
 import {summarize,formats,minutes,seal,unseal} from './model.mjs?v=3'
 import {desktop,canEdit,latest,publish,openCloud,SyncError} from './sync.mjs?v=7'

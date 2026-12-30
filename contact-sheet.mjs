@@ -53,11 +53,11 @@ export function sheetSize(count, columns=1, theme='classic') {
 }
 
 // Classic and simple layouts share the same shadow on either background.
-function plainTicket(ctx,{w,h},{x,y},ticket){
+function plainTicket(ctx,{w,h},{x,y},ticket,dark){
   ctx.save()
   ctx.shadowOffsetY=h*.012
   ctx.shadowBlur=h*.024
-  ctx.shadowColor='rgba(48,40,30,0.17)'
+  ctx.shadowColor=dark?'rgba(0,0,0,0.78)':'rgba(48,40,30,0.17)'
   ctx.drawImage(ticket,x,y,w,h)
   ctx.restore()
 }
@@ -88,9 +88,9 @@ async function compose({entries,ja,progress,signal,theme,title,background,textur
     const total = entries.length
     progress?.(0,total)
     const classic=theme==='classic', simple=theme==='simple'
+    const dark=(background??(classic?'black':'warm'))==='black'
     if(classic||simple){
-      const tone=background??(classic?'black':'warm')
-      ctx.fillStyle=tone==='black'?'#101113':'#efeee9'
+      ctx.fillStyle=dark?'#101113':'#efeee9'
       ctx.fillRect(0,0,width,height)
     }else{
       await loadType(ja)
@@ -104,7 +104,7 @@ async function compose({entries,ja,progress,signal,theme,title,background,textur
       try {
         check(signal)
         checkCanvas(ctx)
-        if(classic||simple)plainTicket(ctx,size,positions[i],ticket)
+        if(classic||simple)plainTicket(ctx,size,positions[i],ticket,dark)
         else mountTicket(ctx,size,positions[i],ticket,theme)
       } finally {
         dispose(ticket)
