@@ -53,14 +53,14 @@ export function screeningFilm(f,show,watch){
  const source=show.ticketPoster||choice.source
  return source==='main'||source===f.poster?f:{...f,poster:source,basePoster:f.poster}
 }
-export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,mini,term,esc}){
+export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,mini,term,esc,ticketFace=()=>"kaku"}){
  const records=press(shows)
  const byId=new Map(shows.map(s=>[s.id,s]))
  function entry(id){
   const show=byId.get(id)
   if(!show)return
   const {watch,serial}=records.get(id)
-  return {film:screeningFilm(film(show.film),show,watch),show,serial,watch,...stock(show.film)}
+  return {film:screeningFilm(film(show.film),show,watch),show,serial,watch,typeface:ticketFace(),...stock(show.film)}
  }
  const entries=()=>Array.from(records.keys(),entry)
  const seals=[

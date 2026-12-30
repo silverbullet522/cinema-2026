@@ -72,7 +72,8 @@ Create an original panoramic Japanese animated movie background illustration for
 
 纪念票采用 Google Fonts 提供的 WOFF2 字体子集，涵盖片单中的中日文片名、英文字母、数字和常用标点。
 
-- 日文片名使用 [Shippori Mincho B1 600](https://fonts.google.com/specimen/Shippori+Mincho+B1)，见 [SIL OFL 1.1 许可证](fonts/shipporiminchob1-OFL.txt)。
+- 日文片名使用 [Zen Kaku Gothic New 700](https://fonts.google.com/specimen/Zen+Kaku+Gothic+New)，见 [SIL OFL 1.1 许可证](fonts/zenkakugothicnew-OFL.txt)。
+- 保留日文明朝体 [Shippori Mincho B1 600](https://fonts.google.com/specimen/Shippori+Mincho+B1)，见 [SIL OFL 1.1 许可证](fonts/shipporiminchob1-OFL.txt)。
 - 中文片名使用 [Noto Serif SC 600](https://fonts.google.com/noto/specimen/Noto+Serif+SC)，见 [SIL OFL 1.1 许可证](fonts/notoserifsc-OFL.txt)。
 - 票面等宽文字使用 [IBM Plex Mono 500](https://fonts.google.com/specimen/IBM+Plex+Mono)，见 [SIL OFL 1.1 许可证](fonts/ibmplexmono-OFL.txt)。
 

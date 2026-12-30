@@ -3,7 +3,8 @@
 const W=2680, H=1024, tear=2240
 const sans='"Hiragino Sans","Yu Gothic UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif'
 const print='500 134px TicketMono,"Courier New",monospace'
-const jp='600 150px TicketJP,"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif'
+const kaku='700 150px TicketKaku,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif'
+const mincho='600 150px TicketJP,"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif'
 const cn='600 150px TicketSC,"Songti SC","Noto Serif CJK SC","SimSun",serif'
 const formatNames={
   '特别场':'特別上映','其他制式':'その他','普通场':'通常上映',
@@ -191,87 +192,97 @@ function titleLines(c,title,font){
   return lines.filter(Boolean)
 }
 
-function titles(c,p,film,ja,x,w,ink){
+function titles(c,p,film,ja,x,w,ink,jp){
   const primary=ja||!film.zh?film.ja:film.zh
   const subtitle=!ja&&film.zh&&film.ja!==film.zh?film.ja:''
   const font=ja||!film.zh?jp:cn
   const lines=titleLines(c,primary,font)
-  const extra=subtitle?103:0
-  const maxH=392-extra
+  const extra=subtitle?94:0
+  const maxH=370-extra
   c.save()
   c.fillStyle=ink
   c.font=font
-  c.letterSpacing=(primary.length<=5?12:4)+'px'
+  const length=Array.from(primary).length
+  c.letterSpacing=(length<=4?20:length<=8?9:3)+'px'
   c.textBaseline='alphabetic'
   const metrics=lines.map(line=>c.measureText(line))
   const ascent=Math.max(...metrics.map(m=>m.actualBoundingBoxAscent||120))
   const descent=Math.max(...metrics.map(m=>m.actualBoundingBoxDescent||0))
   const lefts=metrics.map(m=>m.actualBoundingBoxLeft||0)
-  const widest=Math.max(...metrics.map((m,i)=>lefts[i]+m.actualBoundingBoxRight||m.width))
+  const widths=metrics.map((m,i)=>lefts[i]+m.actualBoundingBoxRight||m.width)
   const lineH=ascent+descent+37
   const block=lineH*lines.length-37
-  const k=Math.min(w/widest,maxH/block,1.4)
-  const y=444-(block*k+extra)/2
-  c.translate(x,y)
-  c.scale(k,k)
-  lines.forEach((line,i)=>c.fillText(line,lefts[i],ascent+i*lineH))
+  const scale=Math.min((w-22)/Math.max(...widths),maxH/block,1.33)
+  const top=421-(block*scale+extra)/2
+  c.translate(x+w/2,top)
+  c.scale(scale,scale)
+  lines.forEach((line,i)=>c.fillText(line,lefts[i]-widths[i]/2,ascent+i*lineH))
   c.restore()
-  if(subtitle)p.text(subtitle,jp,x,y+block*k+42,w,57,'left',2,.86)
+  if(subtitle)p.text(subtitle,jp,x,top+block*scale+45,w,49,'center',7,.76)
 }
 
-function dateAndTime(p,show,ja,x,w){
+function venueLine(p,accent,show,serial,x,w){
+  p.text(show.venue,'700 110px TicketKaku,'+sans,x,82,w*.77,55,'left',5)
+  accent.text('No. '+serial,print,x+w*.79,86,w*.21,45,'right',2)
+  p.line(x,190,x+w,190,4,.8)
+  p.line(x,203,x+w,203,1.5,.63)
+}
+
+function schedule(p,accent,show,film,watch,ja,x,w){
+  const tags=show.tags.length?show.tags.map(t=>ja&&Object.hasOwn(formatNames,t)?formatNames[t]:t):[ja?'通常上映':'普通场']
+  if(film.count>1)tags.push(ja?watch+'回目 / 全'+film.count+'回':'第 '+watch+' / '+film.count+' 次')
+  const label=tags.join('  ·  ')
+  const used=accent.text(label,details,x+w*.06,661,w*.88,45,'center',3)
+  const gap=Math.min(88,(w-used)*.15)
+  const rule=(w-used)/2-gap
+  if(rule>95){
+    const len=Math.min(105,rule)
+    accent.line(x+rule-len,684,x+rule,684,2.3,.7)
+    accent.line(x+w-rule,684,x+w-rule+len,684,2.3,.7)
+  }
+  p.line(x,785,x+w,785,3,.78)
   const {date,start,end}=show
   const day=new Date(date+'T00:00:00Z').getUTCDay()
   const weekday=ja?'日月火水木金土'[day]:'周'+'日一二三四五六'[day]
   const hours=end?start+'–'+(end<=start?(ja?'翌日 ':'次日 '):'')+end:start+(ja?'  開映':'  开场')
-  const used=p.text(date.replaceAll('-','.'),print,x,84,w*.374,63,'left',2)
-  p.text('('+weekday+')',details,x+used+24,92,w*.104,48,'left',1,.9)
-  p.text(hours,details,x+w*.572,84,w*.428,63,'right',3)
-  p.line(x,211,x+w,211,3,.83)
+  const printed=p.text(date.replaceAll('-','.'),print,x,871,w*.352,55,'left',3)
+  p.text('('+weekday+')',details,x+printed+18,878,w*.106,41,'left',1,.88)
+  p.line(x+w*.525,860,x+w*.525,934,2,.45)
+  p.text(hours,details,x+w*.589,871,w*.411,55,'right',3)
 }
 
-function screening(c,p,show,ja,x,w,film,watch,dye){
-  p.line(x,682,x+w,682,3,.83)
-  p.text(show.venue,'600 102px '+sans,x,751,w,67,'left',3)
-  const tags=show.tags.length?show.tags.map(t=>ja&&Object.hasOwn(formatNames,t)?formatNames[t]:t):[ja?'通常上映':'普通场']
-  const special=pen(c,dye)
-  const repeat=film.count>1
-  special.text(tags.join('  /  '),details,x,885,w*(repeat ? .74 : 1),52,'left',2)
-  if(repeat)p.text(ja?watch+'回目 / 全'+film.count+'回':'第 '+watch+' / '+film.count+' 次',details,x+.77*w,889,.23*w,44,'right')
-}
-
-function stub(c,p,ja,show,serial,random,dye,ink){
-  const x=tear+56,w=W-tear-112
-  const label='500 72px '+sans
-  const accent=pen(c,dye)
-  p.text(ja?'スクリーン':'影厅',label,x,89,w,42,'center',9,.84)
+function stub(c,p,accent,ja,show,random,ink){
+  const x=tear+61,w=W-tear-122
+  const label='700 72px TicketKaku,'+sans
+  p.text(ja?'スクリーン':'影厅',label,x,104,w,39,'center',8,.82)
   const screen=show.screen||'—'
   const floor=/^(.+?)(（[^）]+）)$/.exec(screen)
   if(floor){
-    p.text(floor[1],details,x,196,w,59,'center',2)
-    p.text(floor[2],details,x,274,w,38,'center')
-  }else p.text(screen,details,x,183,w,141,'center',2)
-  p.line(x,386,x+w,386,2,.48)
+    p.text(floor[1],details,x,211,w,61,'center',2)
+    p.text(floor[2],details,x,288,w,38,'center')
+  }else p.text(screen,details,x,200,w,128,'center',2)
+  p.line(x+40,410,x+w-40,410,2,.48)
   const seats=show.seats.length?show.seats:['—']
-  p.text(ja?'座席':'座位',label,x,445,w,42,'center',9,.84)
+  p.text(ja?'座席':'座位',label,x,484,w,39,'center',8,.82)
   const cols=seats.length<3?1:Math.ceil(Math.sqrt(seats.length))
   const rows=Math.ceil(seats.length/cols)
-  const gap=Math.min(19,68/rows),cellW=(w+gap)/cols,cellH=(175+gap)/rows
+  const gap=Math.min(18,68/rows),cellW=(w+gap)/cols,cellH=(170+gap)/rows
   seats.forEach((seat,i)=>{
     const row=Math.floor(i/cols),num=Math.min(cols,seats.length-row*cols)
     const left=x+(i%cols+(cols-num)/2)*cellW
-    accent.text(seat,details,left,535+row*cellH,cellW-gap,cellH-gap,'center',2)
+    const height=Math.min(131,cellH-gap)
+    accent.text(seat,details,left,563+row*cellH+(cellH-gap-height)/2,cellW-gap,height,'center',2)
   })
+  p.line(x,785,x+w,785,3,.78)
   c.save()
   c.fillStyle=ink
-  c.globalAlpha=.86
+  c.globalAlpha=.87
   for(let bar=x;bar<x+w-7;){
     const n=2+Math.floor(random()*8)
-    c.fillRect(bar,774,n,83)
+    c.fillRect(bar,853,n,85)
     bar+=n+2+Math.floor(random()*6)
   }
   c.restore()
-  p.text('No. '+serial,print,x,905,w,39,'center',8,.92)
 }
 
 function perforate(c,p){
@@ -290,11 +301,12 @@ function perforate(c,p){
   c.restore()
 }
 
-export async function renderMemento({film,show,serial,watch,ja=false,paper='#f4eddd',ink='#282621',dye='#84392b'}){
+export async function renderMemento({film,show,serial,watch,ja=false,typeface='kaku',paper='#f4eddd',ink='#282621',dye='#84392b'}){
+  const jp=typeface==='mincho'?mincho:kaku
   const picture=artwork(film.poster,film.poster===show.ticketPoster)
   if(document.fonts)await Promise.allSettled([
     document.fonts.load(print,'No. 0123456789'),
-    document.fonts.load(jp,film.ja),...(!ja&&film.zh?[document.fonts.load(cn,film.zh)]:[])
+    document.fonts.load(kaku,show.venue),document.fonts.load(jp,film.ja),...(!ja&&film.zh?[document.fonts.load(cn,film.zh)]:[])
   ])
   let photo=await picture
   const missingEdition=!photo&&!!film.basePoster
@@ -337,10 +349,11 @@ export async function renderMemento({film,show,serial,watch,ja=false,paper='#f4e
     c.fillRect(0,0,posterW,H)
     pen(c,paper).text(serial,print,80,431,posterW-160,162,'center')
   }
-  dateAndTime(p,show,ja,x,w)
-  titles(c,p,film,ja,x,w,ink)
-  screening(c,p,show,ja,x,w,film,watch,dye)
-  stub(c,p,ja,show,serial,random,dye,ink)
+  const accent=pen(c,dye)
+  venueLine(p,accent,show,serial,x,w)
+  titles(c,p,film,ja,x,w,ink,jp)
+  schedule(p,accent,show,film,watch,ja,x,w)
+  stub(c,p,accent,ja,show,random,ink)
   finishPaper(c,random,posterW)
   c.restore()
   perforate(c,p)

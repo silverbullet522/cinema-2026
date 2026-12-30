@@ -1,3 +1,4 @@
+@font-face{font-family:TicketKaku;src:url(fonts/ticket-kaku.woff2?v=11);font-weight:700;font-display:swap}
 @font-face{font-family:TicketJP;src:url(fonts/ticket-jp.woff2?v=10);font-weight:600;font-display:swap}
 @font-face{font-family:TicketSC;src:url(fonts/ticket-sc.woff2?v=10);font-weight:600;font-display:swap}
 @font-face{font-family:TicketMono;src:url(fonts/ticket-mono.woff2?v=10);font-weight:500;font-display:swap}
@@ -63,7 +64,10 @@
 .stub-title{display:block;text-align:left;margin:0;overflow-wrap:anywhere;line-height:1.35}
 .stub-title strong,.stub-title>span{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .stub-title strong{font:600 clamp(18px,3.53cqw,30px)/1.35 TicketSC,"Songti SC",serif;letter-spacing:.005em;text-wrap:pretty}
-html:lang(ja) .stub-title strong,html:lang(ja) .print-panel h2{font-family:TicketJP,"Yu Mincho",serif;font-weight:600;line-height:1.4;text-wrap:balance;line-break:strict}
+html:lang(ja) .stub-title strong,html:lang(ja) .print-panel h2{font-family:TicketKaku,"Yu Gothic",sans-serif;font-weight:700;line-height:1.4;text-wrap:balance;line-break:strict}
+html:lang(ja)[data-ticket-face=mincho] .stub-title strong,html:lang(ja)[data-ticket-face=mincho] .print-panel h2{font-family:TicketJP,"Yu Mincho",serif;font-weight:600}
+html:not([data-ticket-face=mincho]) .stub-title>span{font-family:TicketKaku,"Yu Gothic",sans-serif;font-weight:700}
+html[data-ticket-face=mincho] .stub-title>span{font-family:TicketJP,"Yu Mincho",serif;font-weight:600}
 .print-panel h2{font-family:TicketSC,serif;font-weight:600;overflow-wrap:anywhere}
 .stub-title>span{font-size:clamp(12px,2.05cqw,16px);margin-top:4px;color:var(--fog);-webkit-line-clamp:1}
 .stub-venue{gap:5px;font-size:clamp(12px,2.14cqw,17px);line-height:1.4;flex-wrap:wrap;overflow-wrap:anywhere}
@@ -129,7 +133,7 @@ dialog.album{width:min(525px,93%);background:linear-gradient(135deg,#202734,#141
 .stampbook h2{font:700 27px/1.3 var(--serif)}
 .stampbook h2,.print-panel h2{font-size:27px;line-height:1.3;margin:12px 0 9px;letter-spacing:.04em}
 .stampbook h2 small{color:var(--gold);font:800 21px/1 Barlow,sans-serif}
-.stampbook p,.print-bottom p{color:#b4bac7;font-size:13px}
+.stampbook p,.print-message{color:#b4bac7;font-size:13px}
 .imprints{display:grid;margin-top:16px}
 .imprints button{display:grid;grid-template-columns:76px 1fr auto 16px;text-align:left;gap:14px;align-items:center;border-top:1px dashed var(--line);padding:12px 0;color:var(--stamp)}
 .imprints button>svg:first-child{width:100%;transform:rotate(-10deg);transition:transform .3s}
@@ -148,11 +152,19 @@ dialog.collectible{width:min(94%,970px);background:linear-gradient(130deg,#24283
 .print-panel{padding:clamp(20px,3.1vw,45px)}
 .exposure{margin:27px 0;perspective:950px;aspect-ratio:2680/1024;display:grid;place-items:center}
 .exposure span{display:flex;gap:13px;align-items:center;color:var(--gold)}
-.exposure img{width:100%;filter:drop-shadow(0 8px 15px #0005);animation:develop .62s cubic-bezier(.2,.7,.2,1)}
-@keyframes develop{from{opacity:.1;transform:rotateX(74deg) translateY(32px) scale(.96)}to{opacity:1;transform:none}}
-.print-bottom,.print-bottom p,.receive{display:flex;align-items:center;gap:9px}
+.exposure img{width:100%;filter:drop-shadow(0 8px 15px #0005);animation:develop .24s cubic-bezier(.2,.7,.2,1)}
+@keyframes develop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.print-message:empty{display:none}
+.ticket-type{display:flex;align-items:center;gap:4px;font-size:13px}
+.ticket-type>span{color:var(--muted);margin-right:8px}
+.ticket-type button{padding:8px 13px;min-height:37px;border:1px solid var(--line);border-radius:7px;color:#d7d6d2}
+.ticket-type button[aria-pressed=true]{color:var(--gold);background:#ffc46e0c;border-color:#ffc46e99}
+html:lang(ja) [data-face=kaku]{font-family:TicketKaku,"Yu Gothic",sans-serif;font-weight:700}
+html:lang(ja) [data-face=mincho]{font-family:TicketJP,"Yu Mincho",serif;font-weight:600}
+.exposure[aria-busy=true] img{opacity:.66}
+.print-bottom,.receive{display:flex;align-items:center;gap:9px}
 .print-bottom{flex-wrap:wrap;justify-content:space-between}
-.receive{flex-shrink:0;flex-direction:row-reverse;gap:14px}
+.receive{min-height:39px;flex-shrink:0;flex-direction:row-reverse;gap:14px}
 .receive small{color:var(--muted);font-size:12px}
 /* Compact ticket layout */
 @media(max-width:1230px){
@@ -214,7 +226,7 @@ dialog.collectible{width:min(94%,970px);background:linear-gradient(130deg,#24283
  .print-panel h2,.stampbook h2{font-size:23px}
  .print-bottom{gap:17px}
  .receive{flex-direction:row;flex-wrap:wrap}
- .print-bottom p{font-size:12px}
+ .print-message{font-size:12px}
  .stampbook{padding:24px 17px 12px}
  .imprints button{grid-template-columns:60px 1fr auto 14px;gap:8px}
  .imprints b{font-size:15px}

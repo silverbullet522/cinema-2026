@@ -1,5 +1,5 @@
-import {ticketBook,posterOptions} from './tickets.mjs?v=10'
-import {createPicker} from './stitch.mjs?v=10'
+import {ticketBook,posterOptions} from './tickets.mjs?v=11'
+import {createPicker} from './stitch.mjs?v=11'
 import {recap} from './recap.mjs?v=3'
 import {summarize,formats,minutes,seal,unseal} from './model.mjs?v=3'
 import {desktop,canEdit,latest,publish,openCloud,SyncError} from './sync.mjs?v=7'
@@ -38,6 +38,8 @@ const mini=(act,icon,title,args='')=>`<button type="button" class="icon" data-do
 const box=$('#dialog')
 const localName='cinelog-2026-public-draft-v2'
 let original,view,db,changed=false,page='wall',mode='grid',slide=0,timer,undo,working=false
+const ticketFace=()=>document.documentElement.dataset.ticketFace==='mincho'?'mincho':'kaku'
+try{if(localStorage.getItem('ticket-typeface')==='mincho')document.documentElement.dataset.ticketFace='mincho'}catch{}
 let book=null,sealFilter='',filtersOpen=false
 let query='',format='',venue='',month='',order='',kind=''
 const langs=new URLSearchParams(location.search)
@@ -175,7 +177,7 @@ function souvenir(){
  async function generate(id){
   if(!active(id))return
   try{
-   const [{validSize,renderSouvenir},{timeStamp}]=await Promise.all([import('./souvenir.mjs?v=9'),import('./ticket-pack.mjs?v=10')])
+   const [{validSize,renderSouvenir},{timeStamp}]=await Promise.all([import('./souvenir.mjs?v=9'),import('./ticket-pack.mjs?v=11')])
    if(!active(id))return
    const [width,height]=dims.map(d=>d.valueAsNumber)
    if(!validSize(width,height)){
@@ -316,7 +318,7 @@ function choice(name,label,list,val,icon=''){
 function render(){
  const diary=page==='diary'
  if(!diary)picker.leave()
- book=db?ticketBook(db.shows,{editor:connected(),ja,tr,film,title,titleHTML,poster,ico,mini,term,esc}):null
+ book=db?ticketBook(db.shows,{ticketFace,editor:connected(),ja,tr,film,title,titleHTML,poster,ico,mini,term,esc}):null
  document.body.classList.toggle('collection',diary)
  $('#hero').hidden=diary
  $('#lobby').hidden=!diary
@@ -418,42 +420,76 @@ function filterDescription(n){
  el.hidden=!parts.length&&!query
  el.innerHTML=parts.join('')+`<span role="status">${tr('找到 '+n+' 场',n+'回の記録')}</span><button data-do="reset">${tr('清除筛选','リセット')}</button>`
 }
-async function keepsake(id){
+function keepsake(id){
  const entry=book.entry(id)
  if(!entry)return
  const {show,film:f}=entry
  modal(`<div class="print-panel">
   <div class="overline">2026 &nbsp; / &nbsp; № ${esc(entry.serial)}</div>
   <h2 id="modalTitle">${esc(title(f))}</h2>
-  <div class="exposure" aria-busy="true"><span role="status">${ico('ticket',28)}${tr('正在印制…','印刷中…')}</span></div>
-  <div class="print-bottom"><p>${ico('film',16)}${esc(show.date)} · ${esc(show.start)} · ${tr('第 '+entry.watch+' 次观看',entry.watch+'回目')}</p><div class="receive"></div></div>
+  <div class="exposure" aria-busy="true"></div>
+  <div class="print-bottom">
+   <div class="ticket-type" role="group" aria-label="${tr('日文片名字体','作品名の書体')}">
+    <span>${tr('日文片名','書体')}</span>
+    <button type="button" data-face="kaku">${tr('角黑体','角ゴシック')}</button>
+    <button type="button" data-face="mincho">${tr('明朝体','明朝体')}</button>
+   </div>
+   <div class="receive"></div>
+  </div>
+  <p class="print-message" role="status"></p>
  </div>`,'collectible')
- const target=box.querySelector('.exposure')
- const current=()=>box.open&&target.isConnected
- let canvas
- try{
-  const {renderMemento}=await import('./memento.mjs?v=10')
-  const {timeStamp}=await import('./ticket-pack.mjs?v=10')
-  if(!current())return
-  canvas=await renderMemento({...entry,ja})
-  if(!current())return
-  const blob=await new Promise(done=>canvas.toBlob(done,'image/png'))
-  if(!blob)throw Error('PNG')
-  if(!current())return
-  const src=URL.createObjectURL(blob)
-  box.addEventListener('close',()=>URL.revokeObjectURL(src),{once:true})
-  target.innerHTML=`<img alt="${esc(title(f))} · ${esc(show.date)} ${esc(show.start)} · ${esc(show.venue)} · ${esc(show.screen)} · ${esc(show.seats.join(' / '))}" src="${src}">`
-  target.setAttribute('aria-busy','false')
-  $('.receive').innerHTML=`<a class="primary" href="${src}" download="${timeStamp()}.png">${ico('save',17)}${tr('保存票根','チケットを保存')}</a><small>PNG · ${canvas.width} × ${canvas.height}</small>`
-  $('.receive a').onclick=e=>{e.currentTarget.download=timeStamp()+'.png'}
-  if(canvas.dataset.posterFallback==='true')$('.print-bottom p').textContent=tr('海报未载入，使用本场编号。','ポスターの代わりに鑑賞番号を表示しています。')
-  if(canvas.dataset.posterFallback==='main')$('.print-bottom p').textContent=tr('本场海报未载入，已使用主海报。','この回のポスターを読み込めないため、メイン画像を使用しました。')
- }catch{
-  if(current()){
-   target.setAttribute('aria-busy','false')
-   target.innerHTML=`<button class="secondary" data-do="keepsake" data-id="${esc(id)}">${tr('生成失败，重新印制','作成できませんでした。再試行')}</button>`
+ const target=box.querySelector('.exposure'),receive=box.querySelector('.receive')
+ const message=box.querySelector('.print-message')
+ const controls=box.querySelectorAll('.ticket-type button')
+ let src,revision=0
+ function release(){
+  if(src)URL.revokeObjectURL(src)
+  src=null
+ }
+ box.addEventListener('close',release,{once:true})
+ async function expose(){
+  const generation=++revision
+  const current=()=>generation===revision&&box.open&&target.isConnected
+  for(const b of controls)b.setAttribute('aria-pressed',String(b.dataset.face===ticketFace()))
+  receive.replaceChildren()
+  message.textContent=''
+  target.setAttribute('aria-busy','true')
+  if(!src)target.innerHTML=`<span role="status">${ico('ticket',28)}${tr('正在印制…','印刷中…')}</span>`
+  let canvas
+  try{
+   const [{renderMemento},{timeStamp}]=await Promise.all([import('./memento.mjs?v=11'),import('./ticket-pack.mjs?v=11')])
+   if(!current())return
+   canvas=await renderMemento({...entry,ja,typeface:ticketFace()})
+   if(!current())return
+   const blob=await new Promise(done=>canvas.toBlob(done,'image/png'))
+   if(!blob)throw Error('PNG')
+   if(!current())return
+   release()
+   src=URL.createObjectURL(blob)
+   target.innerHTML=`<img alt="${esc(title(f))} · ${esc(show.date)} ${esc(show.start)} · ${esc(show.venue)} · ${esc(show.screen)} · ${esc(show.seats.join(' / '))}" src="${src}">`
+   if(generation!==1)target.firstChild.style.animation='none'
+   receive.innerHTML=`<a class="primary" href="${src}" download="${timeStamp()}.png">${ico('save',17)}${tr('保存票根','チケットを保存')}</a><small>PNG · ${canvas.width} × ${canvas.height}</small>`
+   receive.firstChild.onclick=e=>{e.currentTarget.download=timeStamp()+'.png'}
+   if(canvas.dataset.posterFallback==='true')message.textContent=tr('海报未载入，使用本场编号。','ポスターの代わりに鑑賞番号を表示しています。')
+   if(canvas.dataset.posterFallback==='main')message.textContent=tr('本场海报未载入，已使用主海报。','この回のポスターを読み込めないため、メイン画像を使用しました。')
+  }catch{
+   if(current()){
+    release()
+    target.innerHTML=`<button class="secondary">${tr('生成失败，重新印制','作成できませんでした。再試行')}</button>`
+    target.firstChild.onclick=expose
+   }
+  }finally{
+   if(current())target.setAttribute('aria-busy','false')
+   if(canvas)canvas.width=canvas.height=0
   }
- }finally{if(canvas)canvas.width=canvas.height=0}
+ }
+ for(const b of controls)b.onclick=()=>{
+  if(b.dataset.face===ticketFace())return
+  document.documentElement.dataset.ticketFace=b.dataset.face
+  try{localStorage.setItem('ticket-typeface',ticketFace())}catch{}
+  expose()
+ }
+ expose()
 }
 function inspect(id,showId){
  carousel=$$('#results [data-film]').map(b=>b.dataset.film)
@@ -506,7 +542,7 @@ async function printCollection(){
   pane.querySelector('[role=status]').textContent=tr('正在印制','印刷中')+'   '+done+' / '+total
  }
  try{
-  const {packTickets,timeStamp}=await import('./ticket-pack.mjs?v=10')
+  const {packTickets,timeStamp}=await import('./ticket-pack.mjs?v=11')
   const zip=await packTickets({entries,ja,progress,signal:signal.signal})
   if(!box.open||!pane.isConnected)return
   const src=URL.createObjectURL(zip)

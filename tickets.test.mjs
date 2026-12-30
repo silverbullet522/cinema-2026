@@ -43,3 +43,15 @@ test('show details are public, write actions are reserved for editors',()=>{
   assert(!book.applies(first,'duo'))
  }
 })
+
+test('both individual and batch tickets use the selected Japanese typeface',()=>{
+ const film=()=>({id:first.film,ja:'見本',zh:'示例'})
+ let face='kaku'
+ const book=ticketBook([first,next],{ja:true,film,tr:(_,jp)=>jp,ticketFace:()=>face})
+ assert.equal(book.entry(first.id).typeface,'kaku')
+ const current=book.entries()
+ face='mincho'
+ assert.deepEqual(book.entries().map(e=>e.typeface),['mincho','mincho'])
+ assert.equal(book.entry(next.id).typeface,'mincho')
+ assert.ok(current.every(e=>e.typeface==='kaku'))
+})
