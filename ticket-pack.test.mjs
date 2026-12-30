@@ -54,6 +54,24 @@ test('sequence width follows total sheet count',async()=>{
   assert.match(text,/060403-100\.png/)
 })
 
+test('monthly sheet names follow the supplied order with no numeric suffix',async()=>{
+  const months=['2026-12','2026-01','2026-07']
+  const save=await packSheets({count:3,months,render:png})
+  months.reverse()
+  const zip=await save(new Date(2026,11,31,14,58,35)).text()
+  const names=['12','01','07'].map(month=>'20261231-145835-2026-'+month+'.png')
+  // Local filenames followed by their central directory entries.
+  assert.deepEqual(zip.match(/[\d-]+\.png/g),[...names,...names])
+  assert.match(await save(at).text(),/20260109-060403-2026-12\.png/)
+})
+
+test('bad month labels and duplicate filenames fail before rendering',async()=>{
+  for(const months of [null,'2026-03',['2026-01'],['2026-01','2026-01'],['../','2026-01'],
+    ['2026-00','2026-01'],['2026-13','2026-01'],['2026-1','2026-01'],[, '2026-01']]){
+    await assert.rejects(packSheets({count:2,months,render:()=>assert.fail()}),RangeError)
+  }
+})
+
 test('invalid requests and cancellation stop rendering or saving',async()=>{
   for (const count of [0,-1,1.5,NaN,65535])
     await assert.rejects(packSheets({count,render:png}),RangeError)

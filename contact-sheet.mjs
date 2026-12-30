@@ -1,5 +1,5 @@
-import {renderMemento} from './memento.mjs?v=8'
-import {bindAlbum, mountTicket, loadType} from './album.mjs?v=6'
+import {renderMemento} from './memento.mjs?v=9'
+import {bindAlbum, mountTicket, loadType} from './album.mjs?v=9'
 
 const W = 2680, H = 1024
 // Keep the full-resolution artwork for short lists. Both the long edge and

@@ -1,4 +1,4 @@
-import {postmark} from './postmarks.mjs?v=4'
+import {postmark} from './postmarks.mjs?v=9'
 import {formats} from './model.mjs?v=3'
 
 // Each film keeps the same paper colour across its different poster editions.
@@ -74,7 +74,7 @@ export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,m
  const qty=n=>n+tr(' 场','回')
  const find=k=>seals.find(x=>x.id===k)
  const applies=(s,k)=>!k||records.get(s.id).seals.includes(k)
- const info=(f,s,detail=false)=>`<button class="keep" data-do="keepsake" data-id="${esc(s.id)}" title="${tr('生成本场的纪念票','この回の記念チケットを作成')}">${ico('ticket',17)}${tr('纪念票','記念券')}</button>
+ const info=(f,s,detail=false)=>`<button class="keep" data-do="keepsake" data-id="${esc(s.id)}" title="${tr('查看本场票根','この回の半券を表示')}">${ico('ticket',17)}${tr('票根','半券')}</button>
   ${editor?`<span class="stub-actions">${mini('edit','edit',tr('修改场次','鑑賞記録を編集'),'data-id="'+esc(s.id)+'"')}${mini('delete','bin',tr('删除场次','鑑賞記録を削除'),'data-id="'+esc(s.id)+'"')}</span>`:detail?'' :`<button class="view-film" data-film="${esc(f.id)}">${tr('详情','詳細')}${ico('right',15)}</button>`}`
  const attrs=f=>{
   const {paper,ink,dye}=stock(f.id)
@@ -113,7 +113,7 @@ export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,m
       <div class="stub-end">
         <button class="seal-print" data-do="stamps" data-seal="${key}" aria-label="${tr('集章册','スタンプ帳')} · ${find(key).name}" title="${find(key).name}">${postmark(key)}</button>
         <div class="stub-seat"><small>${s.seats.length>1?'SEATS':'SEAT'}</small><b class="${s.seats.length>1?'many':''}">${seat(s)}</b></div>
-        <div class="stub-code"><i aria-hidden="true"></i><span>CL 26 · ${serial}</span></div>
+        <div class="stub-code"><i aria-hidden="true"></i><span>№ 26 · ${serial}</span></div>
       </div>
     </div>
     <button class="pick-ticket" data-do="pick-ticket" data-id="${esc(s.id)}" aria-label="${tr('选择','選択')} ${esc(s.date)} ${esc(s.start)} · ${fullTitle}" aria-pressed="false" hidden><span></span></button>
@@ -151,13 +151,16 @@ export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,m
     <div class="kicker"><i></i>TICKET COLLECTION</div>
     <h1>${tr('观影票根','鑑賞記録')} <em>2026</em></h1>
     <div class="metrics">${numbers.map(([n,t])=>`<div><b>${n}</b><span>${t}</span></div>`).join('')}</div>
-    <button data-do="stamps" class="book-link">${postmark('standard')}<span>${tr('我的集章册','スタンプ帳')}<b>${earned} / ${seals.length}</b></span>${ico('right',18)}</button>
+    <div class="lobby-actions">
+     <button data-do="monthly" class="monthly-link" ${summary.count?'':'disabled'} title="${tr('把全年票根按月分组，每月保存一张图','年間の半券を月ごとに1枚の画像にまとめて保存')}">${ico('calendar',20)}${tr('按月导出','月別に保存')}</button>
+     <button data-do="stamps" class="book-link">${postmark('standard')}<span>${tr('我的集章册','スタンプ帳')}<b>${earned} / ${seals.length}</b></span>${ico('right',18)}</button>
+    </div>
   </div>`
  }
  function album(focus){
   const colors=['#ffc46e','#92ddcf','#f59b8e','#bda6f7','#98c9ff']
   return `<section class="stampbook">
-    <div class="overline">CINELOG &nbsp; / &nbsp; 2026</div>
+    <div class="overline">2026 &nbsp; / &nbsp; STAMPS</div>
     <h2 id="modalTitle">${tr('我的集章册','スタンプ帳')} <small>${earned} / ${seals.length}</small></h2>
     <p>${tr('点一枚印章，重温那些场次。每场可以集到多枚印章。','スタンプを選んで、その日の記録へ。1回で複数のスタンプが集まります。')}</p>
     <div class="imprints">${seals.map(({id,name,total,note},i)=>`<button data-do="seal-filter" data-seal="${id}" style="--stamp:${colors[i]}" class="${id===focus?'pressed':''}" ${!total?'disabled':''}>

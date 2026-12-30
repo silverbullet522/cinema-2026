@@ -1,4 +1,4 @@
-import {renderMemento} from './memento.mjs?v=8'
+import {renderMemento} from './memento.mjs?v=9'
 
 const utf8 = new TextEncoder()
 const table = Uint32Array.from({length:256}, (_,i) => {
@@ -22,7 +22,7 @@ export function ticketFilename({film,show,serial}, ja=false) {
     .replace(/[<>:"/\\|?*\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '')
     .replace(/\s+/g,' ').trim()
   // Even 48 four-byte characters fit comfortably in a ZIP path component.
-  const stem = Array.from(title).slice(0,48).join('').replace(/[ .]+$/,'') || 'CINELOG'
+  const stem = Array.from(title).slice(0,48).join('').replace(/[ .]+$/,'') || 'Film'
   return [number,date,time,stem].join(' ') + '.png'
 }
 
@@ -137,12 +137,19 @@ export async function packTickets({entries, ja=false, progress, signal}) {
   return archive(files, i=>names[i], new Date())
 }
 
-export async function packSheets({count, render, signal}) {
+export async function packSheets({count, render, signal, months}) {
+  if (months !== undefined) {
+    check(signal)
+    if (!Array.isArray(months) || months.length !== count || new Set(months).size !== count
+        || !Array.from(months).every(m=>typeof m==='string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m)))
+      throw new RangeError('Expected a distinct YYYY-MM for each sheet')
+    months = months.slice()
+  }
   const files = await prepare(count,render,signal)
   const digits = Math.max(2,String(count).length)
   return (at=new Date()) => {
     check(signal)
     const prefix = timeStamp(at)
-    return archive(files, i=>prefix+'-'+String(i+1).padStart(digits,'0')+'.png', at)
+    return archive(files, i=>prefix+'-'+(months ? months[i] : String(i+1).padStart(digits,'0'))+'.png', at)
   }
 }

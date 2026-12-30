@@ -139,3 +139,24 @@ test('batch export sorts before splitting and keeps the final partial image',()=
   assert.deepEqual(groupTickets([items[2],items[0],items[1]],2),[[items[2],items[0]],[items[1]]])
   for(const n of [0,-1,1.5,NaN])assert.throws(()=>groupTickets(items,n),RangeError)
 })
+
+test('monthly export skips empty months and preserves chosen order inside each group',()=>{
+  const [jan,marA,marB,marC,dec]=['01-22','03-01','03-01','03-29','12-31'].map((md,i)=>({
+    serial:String(i+1).padStart(3,'0'),show:{date:'2026-'+md}
+  }))
+  const picked=Object.freeze([marC,jan,marA,dec,marB])
+  assert.deepEqual(groupTickets(picked,'month'),[[marC,marA,marB],[jan],[dec]])
+  assert.deepEqual(groupTickets(picked,'month','old'),[[jan],[marA,marB,marC],[dec]])
+  assert.deepEqual(groupTickets(picked,'month','new'),[[dec],[marC,marB,marA],[jan]])
+  assert.deepEqual(groupTickets([],'month'),[])
+  assert.deepEqual(groupTickets([jan],'month'),[[jan]])
+  const nextYear={serial:'006',show:{date:'2027-01-01'}}
+  assert.deepEqual(groupTickets([nextYear,jan],'month','old'),[[jan],[nextYear]])
+  for(const theme of ['simple','night','wine','pine'])for(const columns of [1,2]){
+    for(const group of groupTickets(picked,'month')){
+      const plan=albumLayout(group.length,columns,undefined,theme)
+      assert.equal(plan.positions.length,group.length)
+      assert(plan.width>0 && plan.height>0)
+    }
+  }
+})

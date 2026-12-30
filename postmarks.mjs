@@ -94,7 +94,7 @@ function night() {
 const motifs={standard:['FILM',projector],duo:['DUO',duo],repeat:['ENCORE',reel],
   special:['SPECIAL',special],night:['NIGHT',night]}
 const star=ink('M0-6 1.8-1.9 6-1.6 2.8 1.2 3.8 5.5 0 3.2-3.8 5.5-2.8 1.2-6-1.6-1.8-1.9Z')
-const rim=ring(0,0,57,3.2)+ring(0,0,53.3,1.2)+ring(0,0,36.5,1.9)+legend('CINELOG')+
+const rim=ring(0,0,57,3.2)+ring(0,0,53.3,1.2)+ring(0,0,36.5,1.9)+legend('CINEMA')+
   place(-45,0,star)+place(45,0,star)+
   line('M-43.6-11A45 45 0 0 1-36-27M43.6-11A45 45 0 0 0 36-27',1.8)
 

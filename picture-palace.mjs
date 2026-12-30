@@ -195,8 +195,8 @@ export function drawPalace(c,foil,cloth){
     dot(x,curve(x)+8,4)
     dot(x,curve(x)+98,4)
   }
-  for(const [i,ch] of [...'CINELOG'].entries()){
-    const x=514+[-159,-117,-72,-12,45,102,159][i]
+  for(const [i,ch] of [...'CINEMA'].entries()){
+    const x=514+[-145,-102,-51,10,78,150][i]
     letter(ch,x,curve(x)+53,1.03,.825,(curve(x+1)-curve(x-1))*.5,cloth)
   }
   for(const side of [-1,1]){

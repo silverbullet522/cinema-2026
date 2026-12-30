@@ -4,8 +4,8 @@ const W=2680, H=1024, tear=2240
 const sans='"Hiragino Sans","Yu Gothic UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif'
 const print='800 128px Barlow, Impact, sans-serif'
 const slant='italic 400 180px Reel, Georgia, serif'
-const jp='700 150px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","MS PMincho",serif'
-const cn='700 150px "Songti SC","Noto Serif CJK SC","SimSun","Microsoft YaHei",serif'
+const jp='400 150px TicketJP,"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif'
+const cn='900 150px TicketSC,"Songti SC","Noto Serif CJK SC","SimSun","Microsoft YaHei",serif'
 const formatNames={
   '特别场':'特別上映','其他制式':'その他','普通场':'通常上映',
   'IMAX 激光 GT':'IMAX レーザー GT','IMAX 激光':'IMAX レーザー',
@@ -43,13 +43,13 @@ async function artwork(path,explicit=false){
   const src=new URL(path,location.href)
   if(src.origin!==location.origin)return null
   const photo=await loadPhoto(src.href,18000) || await loadPhoto(src.href,30000)
-  if(!photo)console.warn('Using CINELOG artwork after two failed poster loads:',path)
+  if(!photo)console.warn('Using a plain fallback after two failed poster loads:',path)
   return photo
 }
 
 // Tiny repeated paper fibres are laid below the ink. The photograph is drawn
 // separately at the poster's original proportion, without a texture overlay.
-function paperStock(c,paper,ink,random){
+function paperStock(c,paper,random){
   c.fillStyle=paper
   c.fillRect(0,0,W,H)
   const light=c.createLinearGradient(W*.2,0,W,H)
@@ -72,9 +72,9 @@ function paperStock(c,paper,ink,random){
   const pattern=c.createPattern(tile,'repeat')
   if(pattern){c.fillStyle=pattern;c.fillRect(0,0,W,H)}
   c.save()
-  c.fillStyle=ink
-  c.globalAlpha=.048
-  c.fillRect(tear,0,W-tear,H)
+  c.globalAlpha=.47
+  c.fillStyle='#fffaf3'
+  c.fillRect(0,0,tear,H)
   c.restore()
 }
 
@@ -107,6 +107,7 @@ function pen(c,color){
     c.scale(scale,scale)
     c.fillText(String(str),l,a)
     c.restore()
+    return tw*scale
   }
   return {line,text}
 }
@@ -142,26 +143,28 @@ function reel(c,x,y,r,color){
   c.restore()
 }
 
-// Balance long titles while avoiding stranded punctuation and broken words.
-function titleLines(c,str,font){
+// A single scale across all lines keeps Latin letters, kana and kanji in
+// proportion. Prefer phrase boundaries before trying a balanced CJK break.
+function titleLines(c,title,font){
   c.save()
   c.font=font
-  const glyphs=Array.from(str.trim())
-  const total=c.measureText(str).width/150
-  const rows=total<11?1:total<28?2:total<50?3:4
+  const glyphs=Array.from(title.trim())
+  const em=c.measureText(title).width/150
+  const rows=em<=11.5?1:em<=28?2:em<=48?3:4
   const lines=[]
-  while(lines.length+1<rows && glyphs.length>1){
+  while(lines.length+1<rows&&glyphs.length>1){
     const ideal=c.measureText(glyphs.join('')).width/(rows-lines.length)
     let best=Infinity,at=1
     for(let i=1;i<glyphs.length;i++){
       const a=glyphs[i-1],b=glyphs[i]
       const current=c.measureText(glyphs.slice(0,i).join('')).width
       let penalty=Math.abs(current/ideal-1)
-      if(/[A-Za-z0-9]/.test(a)&&/[A-Za-z0-9]/.test(b))penalty+=.7
-      if(/[（「『〈【(]/.test(a)||/[ッャュョァィゥェォー：！？、。・／」』）\])]/.test(b))penalty+=1
-      if(/[：／\s]/.test(a)||/[（「『]/.test(b))penalty-=.23
+      if(/[A-Za-z0-9]/.test(a)&&/[A-Za-z0-9]/.test(b))penalty+=1
+      if(/[（「『〈【(]/.test(a)||/[っゃゅょぁぃぅぇぉッャュョァィゥェォー：！？、。・／」』）\])]/.test(b))penalty+=1
+      if(/[：／\s]/.test(a)||/[（「『]/.test(b))penalty-=.46
+      if(/[のとをがでに、]/.test(a))penalty-=.15
       if(penalty<best){best=penalty;at=i}
-      if(current>ideal*1.7)break
+      if(current>ideal*1.65)break
     }
     lines.push(glyphs.splice(0,at).join('').trim())
   }
@@ -170,122 +173,154 @@ function titleLines(c,str,font){
   return lines.filter(Boolean)
 }
 
-function titles(c,p,film,ja,x,width){
-  const main=ja?film.ja:(film.zh||film.ja)
-  const subtitle=!ja&&film.zh&&film.zh!==film.ja?film.ja:''
+function titles(c,p,film,ja,x,w,ink){
+  const primary=ja||!film.zh?film.ja:film.zh
+  const subtitle=!ja&&film.zh&&film.ja!==film.zh?film.ja:''
   const font=ja||!film.zh?jp:cn
-  const lines=titleLines(c,main,font)
-  const block=subtitle?228:301
-  const maxH=Math.min(186,block/(lines.length*1.18-.18))
+  const lines=titleLines(c,primary,font)
+  const extra=subtitle?103:0
+  const maxH=392-extra
   c.save()
+  c.fillStyle=ink
   c.font=font
-  let h=maxH
-  for(const line of lines){
-    const m=c.measureText(line)
-    h=Math.min(h,width*(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent||140)/(m.width||1))
-  }
+  c.letterSpacing=(primary.length<=5?8:0)+'px'
+  c.textBaseline='alphabetic'
+  const metrics=lines.map(line=>c.measureText(line))
+  const ascent=Math.max(...metrics.map(m=>m.actualBoundingBoxAscent||120))
+  const descent=Math.max(...metrics.map(m=>m.actualBoundingBoxDescent||0))
+  const lefts=metrics.map(m=>m.actualBoundingBoxLeft||0)
+  const widest=Math.max(...metrics.map((m,i)=>lefts[i]+m.actualBoundingBoxRight||m.width))
+  const lineH=ascent+descent+37
+  const block=lineH*lines.length-37
+  const k=Math.min(w/widest,maxH/block,1.55)
+  const y=444-(block*k+extra)/2
+  c.translate(x,y)
+  c.scale(k,k)
+  lines.forEach((line,i)=>c.fillText(line,lefts[i],ascent+i*lineH))
   c.restore()
-  const start=383-(h*(lines.length*1.18-.18)+(subtitle?79:0))/2
-  lines.forEach((line,i)=>p.text(line,font,x,start+i*h*1.18,width,h))
-  if(subtitle)p.text(subtitle,'500 58px '+sans,x,start+h*(lines.length*1.18-.18)+34,width,45,'left',2,.78)
+  if(subtitle)p.text(subtitle,jp,x,y+block*k+42,w,61,'left',2,.74)
 }
 
-function seal(c,ja,random){
+function dateAndTime(c,p,show,ja,x,w,dye){
+  const {date,start,end}=show
+  const day=new Date(date+'T00:00:00Z').getUTCDay()
+  const weekday=ja?'日月火水木金土'[day]:'周'+'日一二三四五六'[day]
+  const hours=end?start+' – '+(end<=start?(ja?'翌日 ':'次日 '):'')+end:start+(ja?'  開映':'  开场')
+  const accent=pen(c,dye)
+  const used=accent.text(date.replaceAll('-','.'),print,x,68,w*.433,94,'left',3)
+  const tagW=ja?78:124
+  c.save()
+  c.fillStyle=dye
+  c.beginPath()
+  c.roundRect(x+used+32,78,tagW,74,13)
+  c.fill()
+  c.restore()
+  pen(c,'#fffaf1').text(weekday,'700 68px '+sans,x+used+32,94,tagW,42,'center',2)
+  p.text(hours,details,x+w*.56,74,w*.44,82,'right',3)
+  p.line(x,213,x+w,213,4,.85)
+}
+
+function badges(c,ja,show,film,watch,x,w,ink,dye){
+  const values=show.tags.length?show.tags.map(t=>ja&&Object.hasOwn(formatNames,t)?formatNames[t]:t):[ja?'通常上映':'普通场']
+  if(film.count>1)values.push(ja?watch+'回目 / 全'+film.count+'回':'第 '+watch+' / '+film.count+' 次')
+  c.save()
+  c.font=details
+  const widths=values.map(t=>Math.max(121,c.measureText(t).width*.48+57))
+  const total=widths.reduce((n,b)=>n+b+18,-18)
+  c.translate(x,905)
+  const k=Math.min(1,w/total)
+  c.scale(k,k)
+  let left=0
+  values.forEach((name,i)=>{
+    const solid=i===0&&show.tags.length>0
+    const width=widths[i]
+    c.beginPath()
+    c.roundRect(left,-46,width,92,12)
+    c.lineWidth=3
+    c.fillStyle=dye
+    c.strokeStyle=ink
+    if(solid)c.fill()
+    else c.stroke()
+    pen(c,solid?'#fffaf1':ink).text(name,details,left+20,-24,width-40,48,'center',1)
+    left+=width+18
+  })
+  c.restore()
+}
+
+// A dry-ink impression of the screening's sequence number in this year.
+function impression(c,serial,dye,random){
   const stamp=document.createElement('canvas')
-  stamp.width=stamp.height=400
+  stamp.width=stamp.height=360
   const s=stamp.getContext('2d')
-  const vermilion='#a43328'
-  const p=pen(s,vermilion)
-  s.translate(200,200)
-  s.strokeStyle=s.fillStyle=vermilion
-  for(const [r,weight] of [[175,6],[164,2],[119,3]]){
+  const p=pen(s,dye)
+  s.translate(180,180)
+  s.strokeStyle=s.fillStyle=dye
+  for(const [r,weight] of [[166,8],[151,3]]){
     s.beginPath();s.lineWidth=weight;s.arc(0,0,r,0,Math.PI*2);s.stroke()
   }
-  function arcLabel(label,angle,lower){
-    Array.from(label).forEach((letter,i)=>{
-      const a=(i/(label.length-1)-.5)*angle*(lower?-1:1)
-      s.save();s.rotate(a)
-      p.text(letter,'bold 34px Arial',-15,(lower?141:-141)-11,30,22,'center')
-      s.restore()
-    })
-  }
-  arcLabel('CINEMA JOURNAL',2.38,false)
-  arcLabel('CINELOG',1.56,true)
-  star(s,-142,5,14);star(s,142,5,14)
-  star(s,0,-64,22);star(s,-46,-61,11);star(s,46,-61,11)
-  p.text(ja?'鑑賞済':'已观影',ja?jp:cn,-102,-29,204,61,'center',7)
-  p.line(-77,47,77,47,3)
-  p.text('2026',print,-56,61,112,29,'center',16)
-  // Broken edges give the impression of dry ink on uncoated stock.
+  p.text('No.',slant,-68,-116,136,48,'center')
+  p.text(serial,print,-130,-47,260,104,'center',7)
+  for(const side of [-1,1])p.line(66*side,-88,91*side,-88,4)
+  star(s,0,100,22)
+  star(s,-54,92,13)
+  star(s,54,92,13)
   s.globalCompositeOperation='destination-out'
   for(let i=0;i<3000;i++){
-    s.globalAlpha=random()*.92
-    s.fillRect(random()*360-180,random()*360-180,random()*4+.5,random()*3+.5)
+    s.globalAlpha=random()*.88
+    s.fillRect(random()*340-170,random()*340-170,random()*4+.5,random()*3+.5)
   }
   c.save()
-  c.translate(tear-215,858)
-  c.rotate(-Math.PI/11)
-  c.globalAlpha=.85
-  c.drawImage(stamp,-146,-146,292,292)
+  c.translate(tear-205,829)
+  c.rotate(-.18)
+  c.globalAlpha=.87
+  c.drawImage(stamp,-134,-134,268,268)
   c.restore()
 }
 
-function screening(p,show,ja,x,w){
-  const {date,start,end,venue,tags}=show
-  const clock=end ? start+' – '+(end<=start?(ja?'翌日 ':'次日 '):'')+end
-    : start+(ja?'  開映':'  开场')
-  const split=x+w*.47
-  p.line(x,576,x+w,576,3,.7)
-  p.text(date.replaceAll('-','.'),print,x,620,split-x-58,89,'left',3)
-  p.line(split,622,split,707,2,.48)
-  p.text(clock,details,split+58,624,x+w-split-58,81,'right',1)
-  // Leave the lower right clear for the hand-stamped seal.
-  p.text(venue,'700 92px '+sans,x,765,w-302,68)
-  const names=tags.length ? tags.map(t=>ja&&Object.hasOwn(formatNames,t)?formatNames[t]:t)
-    : [ja?'通常上映':'普通场']
-  p.text(names.join('  ·  '),details,x,884,w-302,58,'left',1,.8)
-}
-
-function stub(c,p,ja,show,serial,random){
-  const x=tear+57,w=W-tear-114
+function stub(c,ja,show,random,dye){
+  const x=tear+54,w=W-tear-108
+  const ivory='#fffbef',p=pen(c,ivory)
   const label='700 60px '+sans
-  p.text('SOUVENIR',print,x,67,w,55,'center',11)
-  p.text(ja?'鑑賞記念券':'观影纪念票',label,x,151,w,32,'center',12)
-  p.line(x,221,x+w,221,2,.68)
-  p.text(ja?'スクリーン':'影厅',label,x,258,w,34,'center',5,.76)
+  c.save()
+  c.fillStyle=dye
+  c.globalAlpha=.97
+  c.fillRect(tear,0,W-tear,H)
+  c.restore()
+  p.text(ja?'スクリーン':'影厅',label,x,84,w,44,'center',8)
   const screen=show.screen||'—'
   const floor=/^(.+?)(（[^）]+）)$/.exec(screen)
   if(floor){
-    p.text(floor[1],details,x,321,w,54,'center',2)
-    p.text(floor[2],details,x,393,w,34,'center')
-  }else p.text(screen,details,x,327,w,99,'center',2)
-  p.line(x,465,x+w,465,2,.48)
-  p.text(ja?'座席':'座位',label,x,498,w,34,'center',5,.76)
+    p.text(floor[1],details,x,186,w,72,'center',2)
+    p.text(floor[2],details,x,282,w,44,'center')
+  }else p.text(screen,details,x,179,w,158,'center',2)
+  p.line(x,394,x+w,394,3,.61)
   const seats=show.seats.length?show.seats:['—']
+  p.text(ja?'座席':'座位',label,x,451,w,44,'center',8)
   const cols=seats.length<3?1:Math.ceil(Math.sqrt(seats.length))
   const rows=Math.ceil(seats.length/cols)
-  const gap=Math.min(14,68/rows),cellW=(w+gap)/cols,cellH=(154+gap)/rows
+  const gap=Math.min(20,68/rows),cellW=(w+gap)/cols,cellH=(188+gap)/rows
   seats.forEach((seat,i)=>{
     const row=Math.floor(i/cols),num=Math.min(cols,seats.length-row*cols)
     const left=x+(i%cols+(cols-num)/2)*cellW
-    p.text(seat,details,left,562+row*cellH,cellW-gap,cellH-gap,'center',3)
+    p.text(seat,details,left,539+row*cellH,cellW-gap,cellH-gap,'center',2)
   })
+  p.line(x,770,x+w,770,3,.62)
   c.save()
-  c.globalAlpha=.93
-  for(let bar=x;bar<x+w-12;){
+  c.fillStyle=ivory
+  c.globalAlpha=.95
+  for(let bar=x;bar<x+w-9;){
     const n=2+Math.floor(random()*9)
-    c.fillRect(bar,768,n,96)
+    c.fillRect(bar,833,n,111)
     bar+=n+3+Math.floor(random()*6)
   }
   c.restore()
-  p.text('C26 – '+serial,'bold 50px monospace',x,907,w,37,'center',5)
 }
 
-export async function renderMemento({film,show,serial,watch,ja=false,paper='#ffe1ab',ink='#312117'}){
+export async function renderMemento({film,show,serial,watch,ja=false,paper='#ffe1ab',ink='#312117',dye='#8d3a20'}){
   const picture=artwork(film.poster,film.poster===show.ticketPoster)
   if(document.fonts)await Promise.allSettled([
-    document.fonts.load(print,'CINELOG 01'),document.fonts.load(slant,'2026'),
-    document.fonts.load(ja?jp:cn,ja?'鑑賞済':'已观影')
+    document.fonts.load(print,'0123456789'),document.fonts.load(slant,'No.'),
+    document.fonts.load(jp,film.ja),...(!ja&&film.zh?[document.fonts.load(cn,film.zh)]:[])
   ])
   let photo=await picture
   const missingEdition=!photo&&!!film.basePoster
@@ -309,7 +344,7 @@ export async function renderMemento({film,show,serial,watch,ja=false,paper='#ffe
   if(c.roundRect)c.roundRect(0,0,W,H,44)
   else c.rect(0,0,W,H)
   c.clip()
-  paperStock(c,paper,ink,random)
+  paperStock(c,paper,random)
   if(photo&&H*photo.naturalWidth/photo.naturalHeight>840){
     const srcW=posterW*photo.naturalHeight/H
     c.drawImage(photo,(photo.naturalWidth-srcW)/2,0,srcW,photo.naturalHeight,0,0,posterW,H)
@@ -318,26 +353,16 @@ export async function renderMemento({film,show,serial,watch,ja=false,paper='#ffe
     c.fillStyle=ink
     c.fillRect(0,0,posterW,H)
     reel(c,posterW*.49,H*.38,124,paper)
-    pen(c,paper).text('CINELOG',print,80,602,posterW-160,103,'center',15)
-    pen(c,paper).text('2026',slant,80,743,posterW-160,68,'center')
+    pen(c,paper).text(serial,slant,80,598,posterW-160,124,'center')
   }
-  p.line(posterW,0,posterW,H,4,.9)
-  p.line(tear,66,tear,H-66,3,.6,[14,13])
-  c.fillStyle=ink
-  reel(c,x+39,98,39,ink)
-  p.text('CINELOG',print,x+107,67,354,63,'left',13)
-  if(film.count>1){
-    const repeat=(ja?'鑑賞  ':'观影  ')+watch+' / '+film.count
-    p.text(repeat,details,x+505,77,w-853,43,'center',3,.8)
-  }
-  p.text('2026',slant,x+w-313,53,313,89,'right')
-  p.line(x,178,x+w,178,4,.85)
-  p.line(x,190,x+w,190,1.5,.8)
-  titles(c,p,film,ja,x,w)
-  screening(p,show,ja,x,w)
-  seal(c,ja,random)
-  c.fillStyle=ink
-  stub(c,p,ja,show,serial,random)
+  dateAndTime(c,p,show,ja,x,w,dye)
+  titles(c,p,film,ja,x,w,ink)
+  p.line(x,682,x+w-268,682,3,.72)
+  p.text(show.venue,'700 104px '+sans,x,746,w-251,68)
+  badges(c,ja,show,film,watch,x,w-251,ink,dye)
+  impression(c,serial,dye,random)
+  stub(c,ja,show,random,dye)
+  p.line(tear-11,68,tear-11,H-68,4,.55,[14,14])
   c.restore()
   // Real transparency lets the cuts show any background behind the PNG.
   c.globalCompositeOperation='destination-out'

@@ -34,7 +34,7 @@ test('show details are public, write actions are reserved for editors',()=>{
   const markup=book.gallery([next],'night')
   assert.match(markup,/Demo/)
   assert.match(markup,/翌日/)
-  assert.match(markup,/CL 26 · 002/)
+  assert.match(markup,/№ 26 · 002/)
   assert.match(markup,/2回目/)
   assert(!markup.includes('示例'))
   assert.equal(markup.includes('editdelete'),editor)

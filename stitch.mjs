@@ -1,8 +1,21 @@
-// Sort once before splitting, so the last image also respects the chosen order.
+const monthKey=entry=>entry.show.date.slice(0,7)
+const monthLabel=key=>key.slice(0,4)+'年'+Number(key.slice(5))+'月'
+
+// Sort once before splitting. For a custom selection, the first occurrence
+// determines each month's position and later picks join that same month.
 export function groupTickets(input,quantity,order='chosen'){
- if(!Number.isInteger(quantity)||quantity<1)throw new RangeError('Invalid number of tickets per image')
+ if(quantity!=='month'&&(!Number.isInteger(quantity)||quantity<1))throw new RangeError('Invalid number of tickets per image')
  const items=[...input]
  if(order!=='chosen')items.sort((a,b)=>(+a.serial- +b.serial)*(order==='old'?1:-1))
+ if(quantity==='month'){
+  const months=new Map()
+  for(const entry of items){
+   const key=monthKey(entry)
+   if(!months.has(key))months.set(key,[])
+   months.get(key).push(entry)
+  }
+  return [...months.values()]
+ }
  const groups=[]
  for(let i=0;i<items.length;i+=quantity)groups.push(items.slice(i,i+quantity))
  return groups
@@ -84,6 +97,12 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
    case 'compose':
     if(active&&chosen.size>1)preview(Array.from(chosen,id=>getBook().entry(id)))
     return
+   case 'monthly':{
+    const all=getBook()?.entries()||[]
+    if(!all.length)modal('<div class="dialogbody"><h2 id="modalTitle">'+tr('暂无可导出的票根','保存できるチケットがありません')+'</h2></div>')
+    else preview(all,true)
+    return
+   }
    case 'film-sheet':
     preview(getBook().entries().filter(e=>e.show.film===button.dataset.movie))
     return
@@ -92,8 +111,8 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
   update()
   if(!button.isConnected)bar.querySelector('[data-do="'+act+'"]')?.focus({preventScroll:true})
  }
- function preview(input){
-  if(input.length<2)return
+ function preview(input,byMonth=false){
+  if(input.length<(byMonth?1:2))return
   const ja=language()
   const n=input.length
   const heading=tr('拼接票根','チケット連結')
@@ -109,7 +128,7 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
       <button class="album-zoom" hidden aria-label="${tr('放大预览','拡大表示')}">${ico('find')}</button>
     </div>
     <section>
-      <div class="overline">CINELOG &nbsp; / &nbsp; 2026</div>
+      <div class="overline">2026 &nbsp; / &nbsp; ${byMonth?tr("按月导出","月別に保存"):tr("观影票根","映画半券")}</div>
       <h2 id="modalTitle">${heading}</h2>
       <div class="layout-switch sheet-style" role="group" aria-label="${tr('拼图样式','スタイル')}">
         <button data-style="simple" aria-pressed="true">${tr('简约','シンプル')}</button>
@@ -135,6 +154,7 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
         <span>${tr('每张图','1画像に')}</span>
         <select aria-label="${tr('每张图的票根数量','1画像のチケット枚数')}">
          ${orderLabel(n,tr('全部 '+n+' 张','全'+n+'枚'))}
+         ${orderLabel('month',tr('按月份','月ごと'))}
          ${Array.from({length:n-1},(_,i)=>orderLabel(i+1,(i+1)+tr(' 张','枚'))).join('')}
         </select>${ico('down',14)}
        </label>
@@ -174,6 +194,7 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
   const coverOptions=pane.querySelector('.cover-options')
   const name=pane.querySelector('.album-name input')
   const [select,quantity]=pane.querySelectorAll('select')
+  if(byMonth){select.value='old';quantity.value='month'}
   const pager=pane.querySelector('.sheet-pager')
   const [prev,next]=pager.querySelectorAll('button')
   const controls=pane.querySelectorAll('.layout-switch,.cover-options,section>.select,.batch-size')
@@ -195,9 +216,13 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
    const simple=coverOptions.hidden
    const theme=simple?'simple':cover
    const title=simple?'':name.value.trim()
-   const groups=groupTickets(input,+quantity.value,select.value)
+   const monthly=quantity.value==='month'
+   const groups=groupTickets(input,monthly?'month':+quantity.value,select.value)
+   const months=monthly?groups.map(group=>monthKey(group[0])):undefined
    const count=groups.length,items=groups[page],batch=count>1
-   const label=batch?tr('批量导出 '+count+' 张图 · ZIP',count+'画像を一括保存 · ZIP'):tr('保存拼图','画像を保存')
+   const period=monthly?monthLabel(months[page])+' · ':''
+   const amount=monthly?tr(count+' 个月',count+'か月分'):tr(count+' 张图',count+'画像')
+   const label=batch?tr('批量导出 '+amount+' · ZIP',amount+'を一括保存 · ZIP'):tr('保存拼图','画像を保存')
    pager.hidden=!batch
    pager.querySelector('b').textContent=(page+1)+' / '+count
    prev.disabled=page===0
@@ -210,14 +235,14 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
     progress.max=total;progress.value=count
     process.querySelector('b').textContent=(simple?tr('正在拼接','作成中'):tr('正在装订','製本中'))+'  '+count+' / '+total
    }
-   const describe=({width,height})=>items.length+tr(' 张票根','枚')+'  ·  PNG  ·  '+width+' × '+height
+   const describe=({width,height})=>period+items.length+tr(' 张票根','枚')+'  ·  PNG  ·  '+width+' × '+height
    frame.setAttribute('aria-busy','true')
    frame.scrollTop=0
    download.innerHTML=`<button class="primary" disabled>${ico('save')}${label}</button>`
    process.hidden=false;report(0,items.length)
    try{
     const [{renderSheet,sheetSize},{timeStamp,packSheets}]=await Promise.all([
-     import('./contact-sheet.mjs?v=8'),import('./ticket-pack.mjs?v=8')
+     import('./contact-sheet.mjs?v=9'),import('./ticket-pack.mjs?v=9')
     ])
     if(!current())return
     status.textContent=describe(sheetSize(items.length,columns,theme))
@@ -226,7 +251,7 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
     if(!current())return
     src=URL.createObjectURL(result.blob)
     const preview=new Image()
-    preview.alt=(simple?heading:(title||albumName))+' · '+items.length+tr(' 张票根','枚')
+    preview.alt=(simple?heading:(title||albumName))+' · '+period+items.length+tr(' 张票根','枚')
     preview.src=src;await preview.decode()
     if(!current())return
     status.textContent=describe(result)
@@ -234,9 +259,11 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
     surface.append(preview)
     zoom.hidden=false
     if(!batch){
-     download.innerHTML=`<a class="primary" download="${timeStamp()}.png" href="${src}">${ico('save')}${label}</a>`
+     download.innerHTML=`<a class="primary" href="${src}">${ico('save')}${label}</a>`
      const link=download.querySelector('a')
-     link.onclick=()=>{link.download=timeStamp()+'.png'}
+     const filename=()=>timeStamp()+(monthly?'-'+months[0]:'')+'.png'
+     link.download=filename()
+     link.onclick=()=>{link.download=filename()}
      return
     }
     const run=download.querySelector('button')
@@ -245,15 +272,17 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
      run.disabled=true
      for(const el of controls)el.inert=true
      const at=new Date()
+     let completed=0
      const update=(i,done)=>{if(current()){
-      status.textContent=tr('正在导出第 '+(i+1)+' / '+count+' 张图','書き出し中 '+(i+1)+' / '+count)
-      run.textContent=tr('已完成 ','作成済み ')+(i*Number(quantity.value)+done)+' / '+n
+      status.textContent=(monthly?monthLabel(months[i])+' · ':'')+tr('正在导出第 '+(i+1)+' / '+count+' 张图','書き出し中 '+(i+1)+' / '+count)
+      run.textContent=tr('已完成 ','作成済み ')+(completed+done)+' / '+n
      }}
      try{
-      const make=await packSheets({count,signal,render:async i=>{
+      const make=await packSheets({count,months,signal,render:async i=>{
        update(i,0)
-       if(i===page){update(i,items.length);return result.blob}
-       const sheet=await renderSheet({...settings,entries:groups[i],progress:done=>update(i,done)})
+       const sheet=i===page?result:await renderSheet({...settings,entries:groups[i],progress:done=>update(i,done)})
+       if(i===page)update(i,items.length)
+       completed+=groups[i].length
        return sheet.blob
       }})
       if(!current())return
@@ -261,14 +290,14 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
       // the encoded PNG data, with fresh timestamps both inside and outside.
       const save=document.createElement('a')
       save.className='primary'
-      save.innerHTML=ico('save')+tr('下载 ZIP · '+count+' 张图','ZIP を保存 · '+count+'画像')
+      save.innerHTML=ico('save')+tr('下载 ZIP · ','ZIP を保存 · ')+amount
       const prepare=date=>{
        if(zipSrc)URL.revokeObjectURL(zipSrc)
        zipSrc=URL.createObjectURL(make(date))
        save.href=zipSrc;save.download=timeStamp(date)+'.zip'
       }
       prepare(at)
-      status.textContent=tr(n+' 张票根 · '+count+' 张拼图',n+'枚 · '+count+'画像')
+      status.textContent=monthly?tr('共 '+n+' 张票根 · ','計'+n+'枚 · ')+amount:tr(n+' 张票根 · '+count+' 张拼图',n+'枚 · '+count+'画像')
       download.replaceChildren(save)
       save.click()
       save.onclick=()=>prepare(new Date())
