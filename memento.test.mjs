@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {renderMemento,posterHue} from './memento.mjs'
 import {renderSouvenir} from './souvenir.mjs'
 import {summarize} from './model.mjs'
-import {press,screeningFilm,stock} from './tickets.mjs'
+import {press,screeningFilm,stock,annualPapers,texturePicker} from './tickets.mjs'
 
 const archive=JSON.parse(readFileSync(new URL('./archive.json',import.meta.url),'utf8'))
 const {catalog}=summarize(archive)
@@ -13,7 +13,7 @@ const index=press(archive.shows)
 
 // Capture text on the ticket and on any intermediate canvases, including
 // stamps where a word can be printed one curved letter at a time.
-function mockBrowser(t,drawn=[]){
+function mockBrowser(t,drawn=[],inks=[]){
   const text=[]
   const noop=()=>{}
   const gradient=()=>({addColorStop:noop})
@@ -22,7 +22,8 @@ function mockBrowser(t,drawn=[]){
     const sheet={dataset:{}}
     const ctx=new Proxy({
       canvas:sheet,globalAlpha:1,font:'16px sans-serif',
-      fillText:record,strokeText:record,
+      fillText(value){record(value);if(sheet.width>=600)inks.push([String(value),this.fillStyle])},strokeText:record,
+      fillRect(x,y,w,h){if(sheet.width>=600&&w===sheet.width&&h===sheet.height)sheet.layers.push(this.fillStyle)},
       drawImage(im){if(im instanceof Poster&&sheet.width>=600)drawn.push(im.path)},
       getImageData:()=>({data:[20,150,168,255]}),
       createLinearGradient:gradient,createRadialGradient:gradient,
@@ -34,6 +35,7 @@ function mockBrowser(t,drawn=[]){
           actualBoundingBoxAscent:size*.8,actualBoundingBoxDescent:size*.2}
       }
     },{get:(obj,key)=>obj[key]??noop})
+    sheet.layers=[]
     sheet.getContext=()=>ctx
     return sheet
   }
@@ -150,16 +152,38 @@ for(const ja of [false,true]){
   })
 }
 
+test('annual swatches and both prints use fixed colours while ticket controls keep poster matching',async t=>{
+  mockBrowser(t)
+  const view=summarize(archive)
+  const papers=new Set()
+  for(const texture of ['washi','linen']){
+    const {paper}=annualPapers[texture]
+    papers.add(paper)
+    for(const tr of [(zh)=>zh,(_,jp)=>jp]){
+      assert.ok(texturePicker(tr,true).includes('--stock:'+paper))
+      const hint=tr('随海报配色','ポスターに合わせた色')
+      assert.ok(!texturePicker(tr,true).includes(hint))
+      assert.ok(texturePicker(tr).includes(hint))
+    }
+    for(const review of [null,annualReview(archive.shows)]){
+      const canvas=await renderSouvenir({view:{...view,review},texture,width:800,height:960,dark:!!review})
+      assert.equal(canvas.layers[1],paper)
+    }
+  }
+  assert.equal(papers.size,2)
+})
+
 test('annual recaps print the annual record and day strip at every preset in both languages',async t=>{
   const drawn=[]
-  const text=mockBrowser(t,drawn)
+  const inks=[]
+  const text=mockBrowser(t,drawn,inks)
   const view={...summarize(archive),review:annualReview(archive.shows)}
   const {first,last,busiest}=view.review
   const expected=[first,last,...busiest].map(s=>view.catalog.find(f=>f.id===s.film).poster)
   const cache=new Map()
   for(const ja of [false,true]){
     for(const [width,height] of [[2904,3468],[2800,5483],[3000,3000],[2800,3500],[2800,4200],[2160,3840],[1920,1080]]){
-      drawn.length=text.length=0
+      drawn.length=text.length=inks.length=0
       const canvas=await renderSouvenir({view,ja,width,height,texture:'washi',cache})
       assert.deepEqual([canvas.width,canvas.height],[width,height])
       assert.deepEqual(drawn,expected)
@@ -168,6 +192,8 @@ test('annual recaps print the annual record and day strip at every preset in bot
       }
       assert.ok(text.includes(String(Math.floor(view.summary.duration/60))))
       assert.ok(text.includes(String(view.summary.duration%60)))
+      assert.ok(text.includes(busiest[0].date.slice(5).replace('-','.')))
+      assert.deepEqual(inks.filter(([,ink])=>ink==='#fff8e9').map(([value])=>value),[String(busiest.length),ja?'回':'场'])
       assert.doesNotMatch(text.join(''),/特殊场次|特別上映/)
     }
   }

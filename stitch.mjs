@@ -1,4 +1,4 @@
-import {ticketTexture,texturePicker,bindTexture} from './tickets.mjs?v=15'
+import {ticketTexture,texturePicker,bindTexture} from './tickets.mjs?v=17'
 
 const monthKey=entry=>entry.show.date.slice(0,7)
 const monthLabel=key=>key.slice(0,4)+'年'+Number(key.slice(5))+'月'

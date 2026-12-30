@@ -7,16 +7,25 @@ const textures=[
  ['linen','亚麻压纹','リネン'],
  ['kraft','牛皮纸','クラフト紙']
 ]
+// Both annual prints have fixed stock. Individual tickets still sample their artwork.
+export const annualPapers={
+ original:{paper:'#f6e9ce',ink:'#382a1a'},
+ washi:{paper:'#d2e7df',ink:'#163633',name:['青瓷色','青磁色']},
+ linen:{paper:'#e6d6be',ink:'#392b22',name:['暖燕麦色','オートミール']},
+ kraft:{paper:'#d8af78',ink:'#382314'}
+}
 let texture='original'
 try{
  const saved=localStorage.getItem('cinelog-ticket-texture')
  if(textures.some(([id])=>id===saved))texture=saved
 }catch{}
 export const ticketTexture=()=>texture
-export function texturePicker(tr,label=tr('票根纸张','用紙')){
+export function texturePicker(tr,annual=false){
+ const label=annual?tr('海报纸张','用紙'):tr('票根纸张','用紙')
+ const swatch=id=>annual?` style="--stock:${annualPapers[id].paper}"`:''
  return `<div class="ticket-paper" role="group" aria-label="${label}">
-  <span>${label}<small>${tr('随海报配色','ポスターに合わせた色')}</small></span>
-  <div>${textures.map(([id,zh,ja])=>`<button type="button" data-texture="${id}" aria-pressed="${id===texture}"><i aria-hidden="true"></i>${tr(zh,ja)}</button>`).join('')}</div>
+  <span>${label}<small>${annual?'':tr('随海报配色','ポスターに合わせた色')}</small></span>
+  <div>${textures.map(([id,zh,ja])=>`<button type="button" data-texture="${id}" aria-pressed="${id===texture}"><i aria-hidden="true"${swatch(id)}></i>${tr(zh,ja)}</button>`).join('')}</div>
  </div>`
 }
 export function bindTexture(pane,refresh){

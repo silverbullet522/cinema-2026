@@ -194,7 +194,7 @@
 .recap-extra span{font-size:clamp(12px,1vw,16px);font-weight:600}
 .recap-extra p{color:var(--ash);font-size:12px;line-height:1.6;padding-top:12px}
 .recap :is(.recap-week,.recap-venues) h3{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--hairline);padding-bottom:15px;margin-bottom:9px}
-.recap :is(.recap-week,.recap-day) h3 small{font:600 14px/1.4 system-ui;color:var(--apricot)}
+.recap .recap-week h3 small{font:600 14px/1.4 system-ui;color:var(--apricot)}
 .recap .recap-venues{display:flex;flex-direction:column}
 .recap .recap-venues button{flex:1;position:relative;display:grid;width:100%;align-items:center;grid-template-columns:27px 1fr max-content 18px;gap:10px;padding:15px 0;font-size:clamp(13px,1.08vw,17px);border-bottom:1px solid var(--hairline)}
 .recap-venues span{font:800 20px/1 Barlow;color:var(--apricot)}
@@ -202,6 +202,10 @@
 .recap-venues b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .recap-venues i{position:absolute;height:2px;bottom:-1px;background:var(--apricot);opacity:.65}
 .recap-venues button:is(:hover,:focus-visible){color:var(--apricot)}
+.recap .recap-day h3{align-items:center;justify-content:space-between;gap:8px}
+.recap-peak{display:inline-flex;align-items:center;gap:.38em;font:800 clamp(32px,3.4vw,56px)/1 Barlow,sans-serif;letter-spacing:.025em;color:var(--apricot)}
+.recap-peak strong{display:inline-flex;align-items:baseline;gap:.15em;font:inherit;font-size:.89em;background:#ae392b;color:#fff8e9;padding:.06em .31em .12em;border-radius:3px}
+.recap-peak strong span{font:700 .55em/1 system-ui,sans-serif}
 .recap .recap-day .recap-films{grid-template-columns:repeat(auto-fit,minmax(17%,1fr));gap:clamp(7px,.8vw,14px)}
 .recap-day .recap-art b{font:800 16px/1 Barlow;letter-spacing:.04em}
 .recap-day .recap-film strong{font-size:clamp(12px,1vw,15px)}
@@ -223,10 +227,11 @@
  .recap-day .recap-art b{font:800 14px/1 Barlow;left:2px;bottom:2px;padding:3px 4px}
  .recap-day .recap-film strong{font-size:11px}
  .recap .recap-venues button{padding:12px 0;gap:7px;grid-template-columns:23px 1fr max-content 17px}
- .recap .recap-day h3 small,.recap .recap-week h3 small{font-size:12px}
+ .recap .recap-week h3 small{font-size:12px}
  .recap-save{font-size:13px;padding-inline:12px}
 }
 @media(max-width:385px){
+ .recap-peak{font-size:28px}
  .recap-extra b{font-size:29px}
  .recap .recap-day .recap-films{gap:5px}
  #toolbar:has(.recap-save) h2{font-size:17px;letter-spacing:.015em}

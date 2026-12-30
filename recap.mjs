@@ -123,7 +123,12 @@ const r=review
   const date=peakDay[0]?.date.slice(5).replace('-','.')
   const filmstrip=peakDay.map(s=>scene(s,s.start,true)).join('')
   const when=peakDay.length?`<section class="recap-rewinds recap-day">
-    <h3>${t('连看最多的一天','最多鑑賞日')} <small>${date} · ${peakDay.length} ${unit}</small></h3>
+    <h3>${t('连看最多的一天','最多鑑賞日')}
+      <span class="recap-peak">
+        <time datetime="${esc(peakDay[0].date)}">${esc(date)}</time>
+        <strong>${peakDay.length} <span>${unit}</span></strong>
+      </span>
+    </h3>
     <div class="recap-films">${filmstrip}</div>
   </section>`:''
   const extra=total?`<section class="recap-extra">

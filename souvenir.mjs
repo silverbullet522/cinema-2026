@@ -1,8 +1,8 @@
-import {reviewNumbers,weekNames} from './recap.mjs?v=16'
-import {ticketFonts,japaneseFont,pen,paperStock,ticketColors,reel,seal,barcode} from './memento.mjs?v=15'
+import {reviewNumbers,weekNames} from './recap.mjs?v=17'
+import {annualPapers} from './tickets.mjs?v=17'
+import {ticketFonts,japaneseFont,pen,paperStock,reel,seal,barcode} from './memento.mjs?v=15'
 
 const {print,slant,sans,cn,jp}=ticketFonts
-const annualPaper={paper:'#f6e9ce',ink:'#382a1a'}
 
 export function validSize(w,h){
   return [w,h].every(n=>Number.isInteger(n)&&n>=600&&n<=8192)&&w*h<=16000000
@@ -311,15 +311,26 @@ function drawReview(c,layout,view,images,stock,font,ja){
     line(0,y,1000)
     const shows=r.busiest,n=shows.length
     const head=n>1?t('连看最多的一天','最多鑑賞日'):t('年度首场','最初の1本')
-    const cap=Math.min(h*.085,35)
-    p.text(head,font,0,y+h*.062,540,cap,'left',10)
-    p.text(dateText(shows[0])+'   /   '+n+' '+unit,'800 120px Barlow,'+sans,555,y+h*.062,445,cap,'right',3)
+    // The date and the count read together even in the square and landscape prints.
+    const band=Math.min(h*.25,114),mid=y+band*.5
+    const cap=Math.min(band*.36,37),digits=String(n).length
+    const stampWidth=band*(1.32+.39*(digits-1)),leftEdge=1000-stampWidth
+    p.text(head,font,0,mid-cap/2,485,cap,'left',10)
+    p.text(dateText(shows[0]),print,500,mid-band*.282,leftEdge-500-band*.22,band*.564,'right',5)
+    c.save()
+    c.fillStyle=red
+    c.globalAlpha=.96
+    c.fillRect(leftEdge,mid-band*.367,stampWidth,band*.734)
+    c.restore()
+    const reverse=pen(c,'#fff8e9')
+    reverse.text(n,print,leftEdge+band*.20,mid-band*.245,stampWidth-band*.8,band*.49,'center')
+    reverse.text(unit,label,1000-band*.56,mid-band*.081,band*.327,band*.312,'center')
     const cols=Math.ceil(n/Math.ceil(n/8))
-    const rows=Math.ceil(n/cols),cellH=h*.816/rows,cellW=Math.min(1008/cols,cellH*.76)
+    const rows=Math.ceil(n/cols),cellH=(h-band)/rows,cellW=Math.min(1008/cols,cellH*.76)
     for(const [i,show] of shows.entries()){
       const row=Math.floor(i/cols)
       const left=(1000-cellW*Math.min(cols,n-row*cols))/2+i%cols*cellW
-      const top=y+h*.193+row*cellH
+      const top=y+band+row*cellH
       picture(show,left+4,top,cellW-8,cellH*.85)
       middle(show.start,print,left,top+cellH*.888,cellW,Math.min(cellH*.084,29),6)
     }
@@ -376,7 +387,7 @@ export async function renderSouvenir({view,ja,width=2904,height=3468,pure=false,
   if(!c)throw Error('Canvas unavailable')
   c.imageSmoothingEnabled=true
   c.imageSmoothingQuality='high'
-  const stock=pure?{ink:dark?'#f8f3e9':'#1b1a19'}:ticketColors(texture,images,annualPaper)
+  const stock=pure?{ink:dark?'#f8f3e9':'#1b1a19'}:(annualPapers[texture]||annualPapers.original)
   c.fillStyle=pure?(dark?'#121315':'#f6f3eb'):(dark?'#101113':'#efeee9')
   c.fillRect(0,0,width,height)
   if(!pure)ticket(c,layout,width,height,ja,view,texture,stock,title,font,dark)

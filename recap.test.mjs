@@ -49,7 +49,11 @@ test('empty or incomplete recaps keep missing times distinct and names bilingual
       assert.doesNotMatch(html,/NaN|Infinity|undefined/)
       if(ja)assert.doesNotMatch(html,/中[abc]/)
       if(rows.length<2)assert.equal(review.average,null)
-      if(rows.length>1)assert.ok(html.includes('data-cinema="B"'))
+      if(rows.length>1){
+        assert.ok(html.includes('data-cinema="B"'))
+        assert.ok(html.includes('<time datetime="2026-05-27">05.27</time>'))
+        assert.ok(html.includes('<strong>2 <span>'+(ja?'回':'场')+'</span></strong>'))
+      }else assert.ok(!html.includes('recap-peak'))
     }
   }
 })
