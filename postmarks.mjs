@@ -1,3 +1,4 @@
+import {year} from './edition.mjs?v=18'
 // Letterforms are strokes, so these marks also print without any installed fonts.
 // Coordinates in each glyph are centered on the baseline band of the seal.
 const type = {
@@ -103,5 +104,5 @@ export function postmark(kind='standard') {
   const dotAngle=label.length>5?70:61
   const dots=[-1,1].map(side=>`<g transform="rotate(${side*dotAngle})">${spot(0,45,1.65)}</g>`).join('')
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">`+
-    place(60,60,rim+legend('2026·'+label,true)+dots+illustrate())+'</svg>'
+    place(60,60,rim+legend(year+'·'+label,true)+dots+illustrate())+'</svg>'
 }

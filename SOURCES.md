@@ -2,7 +2,41 @@
 
 海报和剧照的版权归各自权利人所有。图片仅用于对应影片的识别与介绍。
 
-## 日本版海报
+## 2025 年日本版海报
+
+- [見える子ちゃん](https://eiga.com/movie/102671/)
+- [スーパーマン](https://eiga.com/movie/103125/)
+- [ファンタスティック４：ファースト・ステップ](https://eiga.com/movie/97592/)
+- [呪怨〈4K：Vシネマ版〉](https://eiga.com/movie/75797/)
+- [呪怨2〈4K：Vシネマ版〉](https://eiga.com/movie/75798/)
+- [でっちあげ ～殺人教師と呼ばれた男](https://eiga.com/movie/103667/)
+- [近畿地方のある場所について](https://eiga.com/movie/103059/)
+- [８番出口](https://eiga.com/movie/103175/)
+- [ブラック・ショーマン](https://eiga.com/movie/102683/)
+- [劇場版『チェンソーマン レゼ篇』](https://eiga.com/movie/100938/)
+- [アバター](https://eiga.com/movie/53184/)
+- [ワン・バトル・アフター・アナザー](https://eiga.com/movie/104106/)
+- [秒速５センチメートル](https://eiga.com/movie/102503/)
+- [新世紀エヴァンゲリオン劇場版 シト新生](https://eiga.com/movie/37278/)
+- [藤本タツキ 17-26 Part-1](https://eiga.com/movie/104600/)
+- [藤本タツキ 17-26 Part-2](https://eiga.com/movie/104833/)
+- [新世紀エヴァンゲリオン劇場版 Air／まごころを、君に](https://filmarks.com/movies/24247)
+- [爆弾](https://eiga.com/movie/103262/)
+- [ヱヴァンゲリヲン新劇場版：序](https://eiga.com/movie/34139/)
+- [ズートピア２](https://eiga.com/movie/103173/)
+- [シャドウズ・エッジ](https://eiga.com/movie/104585/)
+- [ヱヴァンゲリヲン新劇場版：破](https://eiga.com/movie/53380/)
+- [アバター 日本初映版](https://lp.p.pia.jp/event/movie/16295/index.html)
+
+## 2025 年轮播剧照
+
+- [ズートピア２](https://media.eiga.com/images/movie/103173/photo/60c9c851cb60979d.jpg)
+- [劇場版『チェンソーマン レゼ篇』](https://media.eiga.com/images/movie/100938/photo/309d882e175273c5.jpg)
+- [スーパーマン](https://media.eiga.com/images/movie/103125/photo/09052a912fa5cb78.jpg)
+- [シャドウズ・エッジ](https://media.eiga.com/images/movie/104585/photo/f5bd0b97f027d506.jpg)
+- [秒速５センチメートル](https://media.eiga.com/images/movie/102503/photo/9a8e0dc99967e949.jpg)
+
+## 2026 年日本版海报
 
 - [アベンジャーズ／ドゥームズデイ](https://eiga.com/movie/97593/)
 - [スパイダーマン：ブランド・ニュー・デイ](https://www.toho-one.com/api/contents/image/work/cinema/197798.jpg)

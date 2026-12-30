@@ -130,7 +130,7 @@ for(const ja of [false,true]){
     const cache=new Map()
     for(const [texture,width,height,dark] of [
       ['original',2904,3468,false],['washi',2800,5483,true],
-      ['linen',2160,3840,false],['kraft',3000,3000,true]
+      ['linen',2160,3840,false],['kraft',3000,3000,true],['original',3000,4000,false]
     ]){
       text.length=0
       drawn.length=0
@@ -173,6 +173,22 @@ test('annual swatches and both prints use fixed colours while ticket controls ke
   assert.equal(papers.size,2)
 })
 
+test('three tied double features keep every date, time and part label on the portrait recap',async t=>{
+  const text=mockBrowser(t)
+  const films=['01','02','03','04','14','15'].map(id=>({id,zh:id,ja:id,poster:'img/m25'+id+'.jpg'}))
+  const shows=films.map(({id},i)=>({
+    id,film:id,venue:'A',seats:['A1'],tags:[],date:'2025-09-0'+(1+Math.floor(i/2)),
+    start:(10+i*2)+':00',end:(11+i*2)+':00'
+  }))
+  const view={...summarize({films,shows}),review:annualReview(shows)}
+  await renderSouvenir({view,ja:true,width:3000,height:4000})
+  for(const s of shows){
+    assert.ok(text.includes(s.date.slice(5).replace('-','.')))
+    assert.ok(text.includes(s.start))
+  }
+  for(const label of ['PART 1','PART 2'])assert.ok(text.includes(label))
+})
+
 test('annual recaps print the annual record and day strip at every preset in both languages',async t=>{
   const drawn=[]
   const inks=[]
@@ -182,7 +198,7 @@ test('annual recaps print the annual record and day strip at every preset in bot
   const expected=[first,last,...busiest].map(s=>view.catalog.find(f=>f.id===s.film).poster)
   const cache=new Map()
   for(const ja of [false,true]){
-    for(const [width,height] of [[2904,3468],[2800,5483],[3000,3000],[2800,3500],[2800,4200],[2160,3840],[1920,1080]]){
+    for(const [width,height] of [[2904,3468],[2800,5483],[3000,3000],[2800,3500],[3000,4000],[2800,4200],[2160,3840],[1920,1080]]){
       drawn.length=text.length=inks.length=0
       const canvas=await renderSouvenir({view,ja,width,height,texture:'washi',cache})
       assert.deepEqual([canvas.width,canvas.height],[width,height])

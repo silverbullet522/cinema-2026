@@ -207,6 +207,10 @@
 .recap-peak strong{display:inline-flex;align-items:baseline;gap:.15em;font:inherit;font-size:.89em;background:#ae392b;color:#fff8e9;padding:.06em .31em .12em;border-radius:3px}
 .recap-peak strong span{font:700 .55em/1 system-ui,sans-serif}
 .recap .recap-day .recap-films{grid-template-columns:repeat(auto-fit,minmax(17%,1fr));gap:clamp(7px,.8vw,14px)}
+.recap-ties{display:grid;grid-template-columns:repeat(auto-fit,minmax(146px,1fr));gap:22px 16px}
+.recap-ties>div{min-width:0}
+.recap-ties .recap-peak{font-size:clamp(26px,2.3vw,41px);margin:0 0 13px}
+.recap .recap-ties .recap-films{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .recap-day .recap-art b{font:800 16px/1 Barlow;letter-spacing:.04em}
 .recap-day .recap-film strong{font-size:clamp(12px,1vw,15px)}
 .recap .recap-week{display:flex;flex-direction:column}
@@ -219,6 +223,11 @@
 .recap-week>div>.is-peak{color:var(--apricot)}
 .recap-week .is-peak i{background:currentColor}
 @media(max-width:650px){
+ .recap-ties{grid-template-columns:1fr;gap:16px}
+ .recap-ties>div{display:grid;grid-template-columns:30% 1fr;align-items:start;gap:7px}
+ .recap-ties .recap-peak{flex-direction:column;align-items:flex-start;font-size:clamp(28px,8vw,40px)}
+ .recap-ties .recap-peak strong{font-size:.72em}
+ .recap .recap-day .recap-ties .recap-films{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
  .recap-extra>div{padding:16px 0}
  .recap-extra span{font-size:11px;line-height:1.5;max-width:5.4em;text-wrap:balance}
  .recap-extra>div>div{grid-template-rows:38px 36px;gap:5px;padding:0 3px}

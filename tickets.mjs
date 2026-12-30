@@ -1,5 +1,6 @@
-import {postmark} from './postmarks.mjs?v=13'
-import {formats} from './model.mjs?v=3'
+import {year,shortYear} from './edition.mjs?v=18'
+import {postmark} from './postmarks.mjs?v=18'
+import {formats} from './model.mjs?v=18'
 
 const textures=[
  ['original','原版彩纸','彩色紙'],
@@ -50,9 +51,11 @@ const stocks=[
   ['#f8caaa','#49251e','#a62f1c']
 ]
 const colors=[1,0,2,3,4,6,5,1,5,3,2,4,0,5,3,1,6,0,2,5,3,1,6,5,4,3,0,2,5,3,1,0,4,3,2]
+const colors2025=[3,0,1,4,5,2,0,4,3,3,5,1,2,2,3,4,6,5,2,1,0,4]
 export function stock(id){
- const num=/^m(\d+)$/.exec(id)
- const hue=(num&&colors[Number(num[1])-1])??Array.from(id).reduce((n,c)=>(31*n+c.codePointAt(0))%stocks.length,0)
+ const match=/^m(25)?(\d{2})$/.exec(id)
+ const palette=match?.[1]?colors2025:colors
+ const hue=(match&&palette[Number(match[2])-1])??Array.from(id).reduce((n,c)=>(31*n+c.codePointAt(0))%stocks.length,0)
  const [paper,ink,dye]=stocks[hue]
  return {paper,ink,dye}
 }
@@ -75,6 +78,7 @@ export function press(shows){
 // Pin the original screenings to the appropriate editions. Adding an earlier
 // visit later must not move the ScreenX poster to a different showing.
 const editions={
+ m2510:[['main'],['classic','s2511']],
  m01:[['main','s04'],['teaser','s01']],
  m02:[['screenx','s23'],['imax','s22'],['main','s21']],
  m03:[['main','s18'],['teaser','s17']]
@@ -151,7 +155,7 @@ export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,m
       <div class="stub-end">
         <button class="seal-print" data-do="stamps" data-seal="${key}" aria-label="${tr('集章册','スタンプ帳')} · ${find(key).name}" title="${find(key).name}">${postmark(key)}</button>
         <div class="stub-seat"><small>${s.seats.length>1?'SEATS':'SEAT'}</small><b class="${s.seats.length>1?'many':''}">${seat(s)}</b></div>
-        <div class="stub-code"><i aria-hidden="true"></i><span>№ 26 · ${serial}</span></div>
+        <div class="stub-code"><i aria-hidden="true"></i><span>№ ${shortYear} · ${serial}</span></div>
       </div>
     </div>
     <button class="pick-ticket" data-do="pick-ticket" data-id="${esc(s.id)}" aria-label="${tr('选择','選択')} ${esc(s.date)} ${esc(s.start)} · ${fullTitle}" aria-pressed="false" hidden><span></span></button>
@@ -187,7 +191,7 @@ export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,m
   const numbers=[[summary.count,tr('场观影','回鑑賞')],[summary.tickets,tr('张电影票','枚のチケット')],[summary.venues,tr('家影院','館')]]
   return `<div class="wrap lobby-title">
     <div class="kicker"><i></i>TICKET COLLECTION</div>
-    <h1>${tr('观影票根','鑑賞記録')} <em>2026</em></h1>
+    <h1>${tr('观影票根','鑑賞記録')} <em>${year}</em></h1>
     <div class="metrics">${numbers.map(([n,t])=>`<div><b>${n}</b><span>${t}</span></div>`).join('')}</div>
     <div class="lobby-actions">
      <button data-do="monthly" class="monthly-link" ${summary.count?'':'disabled'} title="${tr('把全年票根按月分组，每月保存一张图','年間の半券を月ごとに1枚の画像にまとめて保存')}">${ico('calendar',20)}${tr('按月导出','月別に保存')}</button>
@@ -198,7 +202,7 @@ export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,m
  function album(focus){
   const colors=['#ffc46e','#92ddcf','#f59b8e','#bda6f7','#98c9ff']
   return `<section class="stampbook">
-    <div class="overline">2026 &nbsp; / &nbsp; STAMPS</div>
+    <div class="overline">${year} &nbsp; / &nbsp; STAMPS</div>
     <h2 id="modalTitle">${tr('我的集章册','スタンプ帳')} <small>${earned} / ${seals.length}</small></h2>
     <p>${tr('点一枚印章，重温那些场次。每场可以集到多枚印章。','スタンプを選んで、その日の記録へ。1回で複数のスタンプが集まります。')}</p>
     <div class="imprints">${seals.map(({id,name,total,note},i)=>`<button data-do="seal-filter" data-seal="${id}" style="--stamp:${colors[i]}" class="${id===focus?'pressed':''}" ${!total?'disabled':''}>

@@ -12,7 +12,7 @@ test('poster presets keep the entire 35-film wall in complete rows',()=>{
 })
 
 test('original aspect ratios survive changes of size, orientation and film count',()=>{
-  for(const [w,h] of [[2904,3468],[2800,5483],[3000,3000],[2800,3500],[2800,4200],[2160,3840],[1632,918],[600,8192],[8192,600]]){
+  for(const [w,h] of [[2904,3468],[2800,5483],[3000,3000],[2800,3500],[3000,4000],[2800,4200],[2160,3840],[1632,918],[600,8192],[8192,600]]){
     for(const pure of [false,true]){
       for(const n of [1,2,4,10,11,17,34,35,36,82]){
         const films=ratios(n)

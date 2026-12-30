@@ -1,4 +1,4 @@
-import {minutes} from './model.mjs?v=3'
+import {minutes} from './model.mjs?v=18'
 
 // Group by the local starting date. Two seats in one row are one visit.
 // Stable chronological order breaks ties and keeps poster selections intact.
@@ -21,10 +21,11 @@ export function annualReview(shows){
   }
   const days=[...dates.values()]
   const busiest=days.reduce((best,group)=>group.length>best.length?group:best,[])
+  const peakDays=busiest.length>1?days.filter(day=>day.length===busiest.length):[]
   return {
     days:days.length,multi:days.filter(day=>day.length>1).length,
     week,weekend:week[5]+week[6],late,average:known?Math.round(duration/known):null,
-    first:ordered[0],last:ordered.at(-1),longest,busiest,
+    first:ordered[0],last:ordered.at(-1),longest,busiest,peakDays,
     venues:[...cinemas].sort((a,b)=>b[1]-a[1]),
     rewatches:ordered.length-visits.size,
     repeats:[...visits].filter(([,n])=>n>1).sort((a,b)=>b[1]-a[1])
@@ -119,17 +120,15 @@ const r=review
     r.longest===r.first||r.longest===r.last?'':scene(r.longest,r.longest?t('最长 · '+minutes(r.longest)+' 分钟','最長 · '+minutes(r.longest)+'分'):''),
     r.last===r.first?'':scene(r.last,t('年度末场','最後の1本'))
   ].join('')
-  const peakDay=r.busiest.length>1?r.busiest:[]
-  const date=peakDay[0]?.date.slice(5).replace('-','.')
-  const filmstrip=peakDay.map(s=>scene(s,s.start,true)).join('')
-  const when=peakDay.length?`<section class="recap-rewinds recap-day">
-    <h3>${t('连看最多的一天','最多鑑賞日')}
-      <span class="recap-peak">
-        <time datetime="${esc(peakDay[0].date)}">${esc(date)}</time>
-        <strong>${peakDay.length} <span>${unit}</span></strong>
-      </span>
-    </h3>
-    <div class="recap-films">${filmstrip}</div>
+  const tied=r.peakDays.length>1
+  const dateMark=day=>`<span class="recap-peak">
+    <time datetime="${esc(day[0].date)}">${esc(day[0].date.slice(5).replace('-','.'))}</time>
+    <strong>${day.length} <span>${unit}</span></strong>
+  </span>`
+  const strip=day=>`<div class="recap-films">${day.map(s=>scene(s,s.start,true)).join('')}</div>`
+  const when=r.peakDays.length?`<section class="recap-rewinds recap-day">
+    <h3>${t(tied?'连看最多的日子':'连看最多的一天','最多鑑賞日')}${tied?'':dateMark(r.busiest)}</h3>
+    ${tied?`<div class="recap-ties">${r.peakDays.map(day=>`<div>${dateMark(day)}${strip(day)}</div>`).join('')}</div>`:strip(r.busiest)}
   </section>`:''
   const extra=total?`<section class="recap-extra">
     <div>${metrics}</div>

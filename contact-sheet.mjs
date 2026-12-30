@@ -1,5 +1,5 @@
-import {renderMemento} from './memento.mjs?v=15'
-import {bindAlbum, mountTicket, loadType} from './album.mjs?v=13'
+import {renderMemento} from './memento.mjs?v=18'
+import {bindAlbum, mountTicket, loadType} from './album.mjs?v=18'
 
 const W = 2680, H = 1024
 // Keep the full-resolution artwork for short lists. Both the long edge and
@@ -10,11 +10,17 @@ const limits = [
   {edge:4096, pixels:4000000, ticket:1340}
 ]
 
-export function albumLayout(count, columns=1, limit=limits[0], theme='classic') {
-  if (!Number.isSafeInteger(count) || count < 1 || ![1,2].includes(columns))
+export function albumLayout(count, columns=1, limit=limits[0], theme='classic', portrait=false) {
+  if (!Number.isSafeInteger(count) || count < 1 || ![1,2].includes(columns) ||
+      (portrait && (columns!==1 || count>4)))
     throw new RangeError('Invalid sheet layout')
   const cols = Math.min(count,columns), rows = Math.ceil(count/cols)
   const classic = theme==='classic', plain = classic || theme==='simple'
+  // A portrait page stays 3:4 even on the last, partially filled page and
+  // when a device needs a smaller canvas. Fit the ticket stack inside it.
+  const unit = Math.floor(Math.min(1000*limit.ticket/W,limit.edge/4,Math.sqrt(limit.pixels/12)))
+  const maxWidth=portrait ? 3*unit : limit.edge
+  const maxHeight=portrait ? 4*unit : limit.edge
   // Round each tile and gutter once, then use integer coordinates everywhere.
   // Searching the rounded dimensions keeps even the final row inside the cap.
   let lo = 1, hi = limit.ticket, best
@@ -30,12 +36,25 @@ export function albumLayout(count, columns=1, limit=limits[0], theme='classic') 
     const foot=plain?margin:units(cols===1?388:540)
     const width = left+cols*w+(cols-1)*gutter+right
     const height = head+rows*h+(rows-1)*gap+foot
-    if (width*height <= limit.pixels && Math.max(width,height) <= limit.edge) {
+    if (width*height <= limit.pixels && width <= maxWidth && height <= maxHeight) {
       best = {width,height,w,h,gap,cols,left,right,gutter,head,foot}
       lo = w+1
     } else hi = w-1
   }
   if (!best) throw new RangeError('Too many tickets for one image')
+  if (portrait) {
+    const dx=Math.floor((maxWidth-best.width)/2),dy=Math.floor((maxHeight-best.height)/2)
+    const left=best.left+dx
+    // Keep the album lettering at its design scale. Centre short batches
+    // between the cover and footer without leaving empty ticket slots.
+    const offset=theme==='simple' && count===4 ? Math.round(maxWidth*.044) : 0
+    const positions=Array.from({length:count},(_,i)=>({
+      x:left+(i%2?offset:-offset),
+      y:best.head+dy+i*(best.h+best.gap)
+    }))
+    return {...best,width:maxWidth,height:maxHeight,left:left-offset,
+      right:maxWidth-left-best.w-offset,positions}
+  }
   const {left,right,head,width,w,h,gap,gutter}=best
   const positions=Array.from({length:count},(_,i)=>({
     x:cols===2&&i===count-1&&i%2===0
@@ -46,9 +65,9 @@ export function albumLayout(count, columns=1, limit=limits[0], theme='classic') 
   return {...best, positions}
 }
 
-export function sheetSize(count, columns=1, theme='classic') {
+export function sheetSize(count, columns=1, theme='classic', portrait=false) {
   if (count === 0) return {width:0,height:0}
-  const {width,height} = albumLayout(count,columns,limits[0],theme)
+  const {width,height} = albumLayout(count,columns,limits[0],theme,portrait)
   return {width,height}
 }
 
@@ -125,11 +144,11 @@ async function compose({entries,ja,progress,signal,theme,title,background,textur
   }
 }
 
-export async function renderSheet({entries,ja=false,progress,signal,columns=1,theme='classic',title='',background,texture}) {
+export async function renderSheet({entries,ja=false,progress,signal,columns=1,theme='classic',title='',background,texture,portrait=false}) {
   check(signal)
   const options = {entries:entries.slice(),ja,progress,signal,theme,title,background,texture}
   for (const limit of limits) {
-    const size = albumLayout(options.entries.length,columns,limit,theme)
+    const size = albumLayout(options.entries.length,columns,limit,theme,portrait)
     try {
       return await compose(options,size)
     } catch (error) {

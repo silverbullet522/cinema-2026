@@ -1,3 +1,4 @@
+import {year,shortYear,posterFile,ticketArt} from './edition.mjs?v=18'
 // Each print represents one screening. The stub holds every seat in that show.
 // The stripes are decorative, not a scannable cinema ticket.
 const W=2680, H=1024, tear=2240
@@ -44,7 +45,7 @@ async function artwork(path,explicit=false){
   // Only a poster explicitly selected for this screening may be fetched
   // off-site for export. Anonymous CORS keeps the canvas readable.
   if(explicit&&/^https:\/\//.test(path))return loadPhoto(path,8500,true)
-  if(!/^img\/m(?:[0-9]+\.webp|[0-9]+-(?:teaser|imax|screenx)\.jpg)$/.test(path))return null
+  if(!posterFile(path)&&!ticketArt(path))return null
   const src=new URL(path,location.href)
   if(src.origin!==location.origin)return null
   const photo=await loadPhoto(src.href,18000) || await loadPhoto(src.href,30000)
@@ -377,7 +378,7 @@ export function seal(c,ja,random,x=tear-215,y=858,size=292){
   star(s,0,-64,22);star(s,-46,-61,11);star(s,46,-61,11)
   p.text(ja?'鑑賞済':'已观影',ja?jp:cn,-102,-29,204,61,'center',7)
   p.line(-77,47,77,47,3)
-  p.text('2026',print,-56,61,112,29,'center',16)
+  p.text(year,print,-56,61,112,29,'center',16)
   // Broken edges give the impression of dry ink on uncoated stock.
   s.globalCompositeOperation='destination-out'
   for(let i=0;i<3000;i++){
@@ -444,14 +445,14 @@ function stub(c,p,ja,show,serial,random){
     p.text(seat,details,left,562+row*cellH,cellW-gap,cellH-gap,'center',3)
   })
   barcode(c,random,x,768,w,96)
-  p.text('C26 – '+serial,'bold 50px monospace',x,907,w,37,'center',5)
+  p.text('C'+shortYear+' – '+serial,'bold 50px monospace',x,907,w,37,'center',5)
 }
 
 export async function renderMemento({film,show,serial,watch,ja=false,typeface='classic',texture='original',paper:basePaper='#ffe1ab',ink:baseInk='#312117'}){
   const japanese=japaneseFont(typeface)
   const picture=artwork(film.poster,film.poster===show.ticketPoster)
   if(document.fonts)await Promise.allSettled([
-    document.fonts.load(print,'CINELOG 01'),document.fonts.load(slant,'2026'),
+    document.fonts.load(print,'CINELOG 01'),document.fonts.load(slant,year),
     document.fonts.load(japanese,film.ja),document.fonts.load(ja?jp:cn,ja?'鑑賞済':'已观影')
   ])
   let photo=await picture
@@ -465,7 +466,7 @@ export async function renderMemento({film,show,serial,watch,ja=false,typeface='c
   if(!c)throw Error('Canvas unavailable')
   c.imageSmoothingEnabled=true
   c.imageSmoothingQuality='high'
-  let seed=2026
+  let seed=Number(year)
   for(const ch of film.id+serial)seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0
   const random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
   const stock=ticketColors(texture,[photo],{paper:basePaper,ink:baseInk})
@@ -489,7 +490,7 @@ export async function renderMemento({film,show,serial,watch,ja=false,typeface='c
     c.fillRect(0,0,posterW,H)
     reel(c,posterW*.49,H*.38,124,paper)
     pen(c,paper).text('CINELOG',print,80,602,posterW-160,103,'center',15)
-    pen(c,paper).text('2026',slant,80,743,posterW-160,68,'center')
+    pen(c,paper).text(year,slant,80,743,posterW-160,68,'center')
   }
   p.line(posterW,0,posterW,H,4,.9)
   p.line(tear,66,tear,H-66,3,.6,[14,13])
@@ -500,7 +501,7 @@ export async function renderMemento({film,show,serial,watch,ja=false,typeface='c
     const repeat=(ja?'鑑賞  ':'观影  ')+watch+' / '+film.count
     p.text(repeat,details,x+505,77,w-853,43,'center',3,.8)
   }
-  p.text('2026',slant,x+w-313,53,313,89,'right')
+  p.text(year,slant,x+w-313,53,313,89,'right')
   p.line(x,178,x+w,178,4,.85)
   p.line(x,190,x+w,190,1.5,.8)
   titles(c,p,film,ja,x,w,japanese)

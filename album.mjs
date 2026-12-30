@@ -1,3 +1,4 @@
+import {year} from './edition.mjs?v=18'
 import {drawPalace} from './picture-palace.mjs?v=13'
 
 // All bookbinding details use the same 2680-unit ticket as the printer.
@@ -16,7 +17,7 @@ const serif=ja=>ja?'700 180px AlbumJP, "Hiragino Mincho ProN","Yu Mincho","Noto 
 export async function loadType(ja){
   if(document.fonts)await Promise.allSettled([
     document.fonts.load(condensed,'CINELOG 0123'),
-    document.fonts.load('italic 400 150px Reel','2026'),
+    document.fonts.load('italic 400 150px Reel',year),
     document.fonts.load(serif(ja),ja?'映画半券帖':'电影票收藏册')
   ])
 }
@@ -267,7 +268,7 @@ function header(c,size,p,data,ja){
     for(const dir of [1,-1])laurel(c,middle,381,dir,ink,.85)
     star(c,middle,200,39,ink)
     for(const dir of [1,-1])star(c,middle+dir*82,219,17,ink)
-    lettering(c,'2026','italic 400 150px Reel,Georgia,serif',middle-191,303,382,155,ink,0,.5)
+    lettering(c,year,'italic 400 150px Reel,Georgia,serif',middle-191,303,382,155,ink,0,.5)
     star(c,middle,520,22,ink)
   }
   c.restore()

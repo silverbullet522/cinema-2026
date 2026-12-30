@@ -1,4 +1,5 @@
-import {ticketTexture,texturePicker,bindTexture} from './tickets.mjs?v=17'
+import {year} from './edition.mjs?v=18'
+import {ticketTexture,texturePicker,bindTexture} from './tickets.mjs?v=18'
 
 const monthKey=entry=>entry.show.date.slice(0,7)
 const monthLabel=key=>key.slice(0,4)+'年'+Number(key.slice(5))+'月'
@@ -102,7 +103,7 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
    case 'monthly':{
     const all=getBook()?.entries()||[]
     if(!all.length)modal('<div class="dialogbody"><h2 id="modalTitle">'+tr('暂无可导出的票根','保存できるチケットがありません')+'</h2></div>')
-    else preview(all,true)
+    else preview(all,'month')
     return
    }
    case 'film-sheet':
@@ -113,8 +114,8 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
   update()
   if(!button.isConnected)bar.querySelector('[data-do="'+act+'"]')?.focus({preventScroll:true})
  }
- function preview(input,byMonth=false){
-  if(input.length<(byMonth?1:2))return
+ function preview(input,mode='chosen'){
+  if(input.length<(mode==='chosen'?2:1))return
   const ja=language()
   let background='warm'
   try{if(localStorage.getItem('cinelog-sheet-background')==='black')background='black'}catch{}
@@ -132,7 +133,7 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
       <button class="album-zoom" hidden aria-label="${tr('放大预览','拡大表示')}">${ico('find')}</button>
     </div>
     <section>
-      <div class="overline">2026 &nbsp; / &nbsp; ${byMonth?tr("按月导出","月別に保存"):tr("观影票根","映画半券")}</div>
+      <div class="overline"></div>
       <h2 id="modalTitle">${heading}</h2>
       <div class="layout-switch sheet-style" role="group" aria-label="${tr('拼图样式','スタイル')}">
         <button data-style="classic" aria-pressed="false">${tr('经典','クラシック')}</button>
@@ -151,9 +152,10 @@ ${texturePicker(tr)}
       </div>
       <label class="album-name"><span>${tr('册名','題名')}</span><input aria-label="${tr('册名','題名')}" type="text" autocomplete="off" maxlength="24" placeholder="${albumName}"></label>
       </div>
-      <div class="layout-switch" role="group" aria-label="${tr('排列方式','レイアウト')}">
+      <div class="layout-switch sheet-layout" role="group" aria-label="${tr('排列方式','レイアウト')}">
         <button data-layout="1" aria-pressed="true">${ico('single',17)}${tr('单列长图','1列')}</button>
         <button data-layout="2" aria-pressed="false">${ico('double',17)}${tr('双列拼图','2列')}</button>
+        <button data-layout="portrait" aria-pressed="false"><i aria-hidden="true"></i>${tr('竖版 3:4','縦 3:4')}</button>
       </div>
       <label class="select">${ico('sort',17)}<select aria-label="${tr('拼接顺序','並び順')}">
        ${orderLabel('chosen',tr('按选择顺序','選択順'))}
@@ -169,6 +171,7 @@ ${texturePicker(tr)}
          ${Array.from({length:n-1},(_,i)=>orderLabel(i+1,(i+1)+tr(' 张','枚'))).join('')}
         </select>${ico('down',14)}
        </label>
+       <div class="portrait-quantity" hidden>${tr('每张图 4 张票根','1画像に4枚')}</div>
        <div class="sheet-pager" hidden>
         <button aria-label="${tr('上一张拼图','前の画像')}">${ico('left',16)}</button>
         <b aria-live="polite"></b>
@@ -207,13 +210,14 @@ ${texturePicker(tr)}
   const coverOptions=pane.querySelector('.cover-options')
   const name=pane.querySelector('.album-name input')
   const [select,quantity]=pane.querySelectorAll('select')
-  if(byMonth){select.value='old';quantity.value='month'}
+  if(mode==='month'){select.value='old';quantity.value='month'}
   const pager=pane.querySelector('.sheet-pager')
   const [prev,next]=pager.querySelectorAll('button')
   const controls=pane.querySelectorAll('.layout-switch,.ticket-paper,.sheet-backdrop,.cover-options,section>.select,.batch-size')
   const process=frame.querySelector('.sheet-progress')
   const progress=process.querySelector('progress')
-  let columns=1,style='simple',cover='night',controller,src,timer,page=0,zipSrc
+  let layout=mode==='portrait'?'portrait':'1'
+  let style='simple',cover='night',controller,src,timer,page=0,zipSrc
   const dispose=()=>{
    clearTimeout(timer)
    controller?.abort()
@@ -229,8 +233,13 @@ ${texturePicker(tr)}
    const album=style==='album'
    const theme=album?cover:style
    const title=album?name.value.trim():''
-   const monthly=quantity.value==='month'
-   const groups=groupTickets(input,monthly?'month':+quantity.value,select.value)
+   const portrait=layout==='portrait',columns=portrait?1:+layout
+   const monthly=!portrait&&quantity.value==='month'
+   pane.querySelector('.overline').textContent=year+'  /  '+(monthly?tr('按月导出','月別に保存'):tr('观影票根','映画半券'))
+   for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.layout===layout))
+   quantity.closest('label').hidden=portrait
+   pane.querySelector('.portrait-quantity').hidden=!portrait
+   const groups=groupTickets(input,portrait?4:monthly?'month':+quantity.value,select.value)
    const months=monthly?groups.map(group=>monthKey(group[0])):undefined
    const count=groups.length,items=groups[page],batch=count>1
    const period=monthly?monthLabel(months[page])+' · ':''
@@ -256,11 +265,11 @@ ${texturePicker(tr)}
    process.hidden=false;report(0,items.length)
    try{
     const [{renderSheet,sheetSize},{timeStamp,packSheets}]=await Promise.all([
-     import('./contact-sheet.mjs?v=15'),import('./ticket-pack.mjs?v=15')
+     import('./contact-sheet.mjs?v=18'),import('./ticket-pack.mjs?v=18')
     ])
     if(!current())return
-    status.textContent=describe(sheetSize(items.length,columns,theme))
-    const settings={ja,columns,signal,theme,title,background,texture:ticketTexture()}
+    status.textContent=describe(sheetSize(items.length,columns,theme,portrait))
+    const settings={ja,columns,portrait,signal,theme,title,background,texture:ticketTexture()}
     const result=await renderSheet({...settings,entries:items,progress:report})
     if(!current())return
     src=URL.createObjectURL(result.blob)
@@ -367,9 +376,9 @@ ${texturePicker(tr)}
   name.oncompositionend=()=>{clearTimeout(timer);timer=setTimeout(compose,380)}
   name.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)name.blur()}
   for(const b of buttons)b.onclick=()=>{
-   if(columns===+b.dataset.layout)return
-   columns=+b.dataset.layout
-   buttons.forEach(item=>item.setAttribute('aria-pressed',String(item===b)))
+   if(layout===b.dataset.layout)return
+   if(layout==='portrait'||b.dataset.layout==='portrait')page=0
+   layout=b.dataset.layout
    compose()
   }
   select.onchange=quantity.onchange=()=>{page=0;compose()}

@@ -222,6 +222,32 @@ test('minimal collages have equal small margins and no cover or footer area',()=
   }
 })
 
+test('portrait sheets keep four undistorted tickets and centre the final partial group',async t=>{
+  const draw=await sheetRecorder(t)
+  const items=Array.from({length:10},(_,i)=>({serial:i+1}))
+  const groups=groupTickets(items,4)
+  assert.deepEqual(groups.map(g=>g.length),[4,4,2])
+  for(const theme of ['classic','simple','night','wine','pine']){
+    for(const count of [1,2,3,4]){
+      const {w,h,width,height,positions,head,foot}=albumLayout(count,1,undefined,theme,true)
+      assert.deepEqual(sheetSize(count,1,theme,true),{width:3000,height:4000})
+      assert.ok(Math.abs(w*1024/2680-h)<=.5)
+      assert.ok(Math.abs(positions[0].y-head-(height-foot-positions.at(-1).y-h))<=1)
+      positions.forEach(({x,y},i)=>{
+        assert.ok(x>0 && x+w<width && y>0 && y+h<height)
+        if(i)assert.ok(y>positions[i-1].y+h)
+      })
+    }
+    const ctx=await draw({entries:groups[0],portrait:true,theme})
+    assert.deepEqual(ctx.draws.map(d=>d.entry.serial),[1,2,3,4])
+    if(ctx.fill)assert.deepEqual(ctx.fill.slice(-2),[3000,4000])
+    const small=albumLayout(4,1,{edge:2048,ticket:1340,pixels:2400000},theme,true)
+    assert.equal(small.width*4,small.height*3)
+    assert.ok(small.width*small.height<=2400000 && small.height<=2048)
+  }
+  assert.throws(()=>albumLayout(5,1,undefined,'simple',true),RangeError)
+})
+
 test('batch export sorts before splitting and keeps the final partial image',()=>{
   const items=Array.from({length:39},(_,i)=>({serial:String(39-i).padStart(3,'0')}))
   const groups=groupTickets(items,6,'old')

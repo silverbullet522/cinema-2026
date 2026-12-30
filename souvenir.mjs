@@ -1,6 +1,7 @@
-import {reviewNumbers,weekNames} from './recap.mjs?v=17'
-import {annualPapers} from './tickets.mjs?v=17'
-import {ticketFonts,japaneseFont,pen,paperStock,reel,seal,barcode} from './memento.mjs?v=15'
+import {year,shortYear,posterFile,posterPart} from './edition.mjs?v=18'
+import {reviewNumbers,weekNames} from './recap.mjs?v=18'
+import {annualPapers} from './tickets.mjs?v=18'
+import {ticketFonts,japaneseFont,pen,paperStock,reel,seal,barcode} from './memento.mjs?v=18'
 
 const {print,slant,sans,cn,jp}=ticketFonts
 
@@ -62,7 +63,7 @@ export function posterLayout(width,height,ratios,pure=false){
 
 async function loadPoster(path) {
   // Only draw local posters, so added URLs never taint the PNG.
-  if (!/^img\/m\d+\.webp$/.test(path)) return null
+  if (!posterFile(path)) return null
   const image = new Image()
   image.decoding = 'async'
   let timer
@@ -107,7 +108,7 @@ function heading(c,p,title,font,ink,x,span,top,bottom,u){
   reel(c,x+r,center,r,ink)
   p.text('CINELOG',print,x+r*2.75,center-logo*.34,span*.24-r*2.75,logo*.68,'left',13)
   p.text(title,font,x+span*.27,center-h*.45,span*.46,h*.9,'center',24)
-  p.text('2026',slant,right-span*.24,center-h*.5,span*.24,h,'right')
+  p.text(year,slant,right-span*.24,center-h*.5,span*.24,h,'right')
   p.line(x,bottom,right,bottom,u*.00185,.85)
   p.line(x,bottom+u*.005,right,bottom+u*.005,u*.00076,.78)
 }
@@ -152,7 +153,7 @@ function counterfoil(c,p,ja,{catalog,summary},ink,random,x,span,tear,bottom,u){
   c.fillStyle=ink
   barcode(c,random,0,0,326,h*.36)
   c.restore()
-  const number='C26 – '+String(summary.count).padStart(3,'0')
+  const number='C'+shortYear+' – '+String(summary.count).padStart(3,'0')
   p.text(number,'bold 50px monospace',left,center+h*.34,w,h*.163,'center',9)
 }
 
@@ -164,7 +165,7 @@ function ticket(c,layout,width,height,ja,view,texture,stock,title,font,dark){
   const head=layout.top-.023*u-(layout.top-.14*u)*.2
   const tear=layout.bottom+.021*u+(height-layout.bottom-.146*u)*.2
   const p=pen(c,ink)
-  let seed=2026
+  let seed=Number(year)
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   ticketPath(c,width,height,border,tear)
   c.save()
@@ -197,6 +198,18 @@ function titleOnly(c,p,f,ja,font,{x,y,w,h},ink){
   }
 }
 
+function printPicture(c,im,film,x,y,w,h,pure=false){
+  c.drawImage(im,x,y,w,h)
+  const part=posterPart(film.poster)
+  if(pure||!part)return
+  const top=y+h*.844
+  c.save()
+  c.fillStyle='#a43328'
+  c.fillRect(x,top,w*.39,w*.139)
+  pen(c,'#fff8e9').text('PART '+part,print,x+w*.03,top+w*.028,w*.33,w*.083,'center',10)
+  c.restore()
+}
+
 // The recap fits inside the same printed frame as the poster wall. Each
 // section uses local coordinates so text and pictures keep their proportions.
 function drawReview(c,layout,view,images,stock,font,ja){
@@ -224,7 +237,7 @@ function drawReview(c,layout,view,images,stock,font,ja){
     if(!im){titleOnly(c,p,catalog[i],ja,font,{x,y,w,h},ink);return}
     const scale=Math.min(w/im.naturalWidth,h/im.naturalHeight)
     const dw=im.naturalWidth*scale,dh=im.naturalHeight*scale
-    c.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh)
+    printPicture(c,im,catalog[i],x+(w-dw)/2,y+(h-dh)/2,dw,dh)
   }
   function highlights(y,h){
     const a=Math.min(h,339)
@@ -307,16 +320,10 @@ function drawReview(c,layout,view,images,stock,font,ja){
       p.text(n+unit,label,920,at,80,Math.min(27,h*.084),'right')
     }
   }
-  function marathon(y,h){
-    line(0,y,1000)
-    const shows=r.busiest,n=shows.length
-    const head=n>1?t('连看最多的一天','最多鑑賞日'):t('年度首场','最初の1本')
-    // The date and the count read together even in the square and landscape prints.
-    const band=Math.min(h*.25,114),mid=y+band*.5
-    const cap=Math.min(band*.36,37),digits=String(n).length
-    const stampWidth=band*(1.32+.39*(digits-1)),leftEdge=1000-stampWidth
-    p.text(head,font,0,mid-cap/2,485,cap,'left',10)
-    p.text(dateText(shows[0]),print,500,mid-band*.282,leftEdge-500-band*.22,band*.564,'right',5)
+  function dayMark(shows,mid,band,x,right){
+    const n=shows.length
+    const stampWidth=band*(1.32+.39*(String(n).length-1)),leftEdge=right-stampWidth
+    p.text(dateText(shows[0]),print,x,mid-band*.282,leftEdge-x-band*.22,band*.564,'right',5)
     c.save()
     c.fillStyle=red
     c.globalAlpha=.96
@@ -324,7 +331,36 @@ function drawReview(c,layout,view,images,stock,font,ja){
     c.restore()
     const reverse=pen(c,'#fff8e9')
     reverse.text(n,print,leftEdge+band*.20,mid-band*.245,stampWidth-band*.8,band*.49,'center')
-    reverse.text(unit,label,1000-band*.56,mid-band*.081,band*.327,band*.312,'center')
+    reverse.text(unit,label,right-band*.56,mid-band*.081,band*.327,band*.312,'center')
+  }
+  function marathon(y,h){
+    line(0,y,1000)
+    const shows=r.busiest,n=shows.length
+    // Allow at most six pictures in a single row of tied dates.
+    const tied=r.peakDays.slice(0,Math.floor(6/n))
+    if(tied.length>1){
+      const titleH=Math.min(h*.136,59),band=Math.min(h*.198,88)
+      const step=1000/tied.length,top=y+titleH+band
+      const strip=h-titleH-band
+      middle(t('连看最多的日子','最多鑑賞日'),font,0,y+titleH*.25,1000,titleH*.62,9)
+      tied.forEach((day,i)=>{
+        const cx=(i+.5)*step
+        const cell=Math.min((step-20)/n,strip*.62)
+        if(i)p.line(i*step,y+titleH,i*step,y+h-5,1,.37)
+        dayMark(day,y+titleH+band*.43,band,cx-step*.46,cx+band*1.54)
+        day.forEach((show,j)=>{
+          const left=cx+(j-n/2)*cell
+          picture(show,left+4,top,cell-8,strip*.85)
+          middle(show.start,print,left,top+strip*.891,cell,Math.min(strip*.092,30),6)
+        })
+      })
+      return
+    }
+    const head=n>1?t('连看最多的一天','最多鑑賞日'):t('年度首场','最初の1本')
+    const band=Math.min(h*.25,114),mid=y+band*.5
+    const cap=Math.min(band*.36,37)
+    p.text(head,font,0,mid-cap/2,485,cap,'left',10)
+    dayMark(shows,mid,band,500,1000)
     const cols=Math.ceil(n/Math.ceil(n/8))
     const rows=Math.ceil(n/cols),cellH=(h-band)/rows,cellW=Math.min(1008/cols,cellH*.76)
     for(const [i,show] of shows.entries()){
@@ -368,7 +404,7 @@ export async function renderSouvenir({view,ja,width=2904,height=3468,pure=false,
   const font=ja?japaneseFont(typeface):cn
   const fonts=document.fonts&&!pure?Promise.allSettled([
     document.fonts.load(print,'CINELOG SOUVENIR 0123456789'),
-    document.fonts.load(slant,'2026'),
+    document.fonts.load(slant,year),
     document.fonts.load(font,title),
     document.fonts.load(ja?jp:cn,ja?'鑑賞済':'已观影')
   ]):null
@@ -398,7 +434,7 @@ export async function renderSouvenir({view,ja,width=2904,height=3468,pure=false,
   const p=pen(c,stock.ink)
   layout.items.forEach((item,i)=>{
     const {x,y,w,h}=item
-    if(images[i])c.drawImage(images[i],x,y,w,h)
+    if(images[i])printPicture(c,images[i],view.catalog[i],x,y,w,h,pure)
     else titleOnly(c,p,view.catalog[i],ja,font,item,stock.ink)
   })
   return canvas

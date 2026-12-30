@@ -8,7 +8,7 @@ export function formats(tags) {
     else if (s.includes("SCREENX")) keys.add("ScreenX")
     else if (/DOLBY|ATMOS/.test(s)) keys.add("Dolby")
     else if (s.includes("4K")) keys.add("4K")
-    else if (/先行|提前|首映|特别|特別|应援|応援/.test(s)) keys.add("特别场")
+    else if (/先行|提前|首映|特别|特別|应援|応援|月1エヴァ/.test(s)) keys.add("特别场")
     else if (/BESTIA|INFINITY VISION|3D|MX4D/.test(s)) keys.add("其他制式")
   }
   return [...keys]

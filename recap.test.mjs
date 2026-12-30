@@ -31,11 +31,12 @@ test('annual totals use local start dates, not seat count or end date',()=>{
   assert.deepEqual(reviewNumbers(r,true).map(([n])=>n),[2,1,98,2,1])
 })
 
-test('the first local date wins ties and the night cutoff matches ticket stamps',()=>{
+test('tied dates are listed in calendar order and the night cutoff matches ticket stamps',()=>{
   const n1=screening('4','a','2026-06-02','04:59','06:25')
   const n2=screening('5','c','2026-06-02','05:00','06:30')
   const r=annualReview([n2,second,n1,first])
   assert.deepEqual(r.busiest,[first,second])
+  assert.deepEqual(r.peakDays,[[first,second],[n1,n2]])
   assert.equal(r.late,3)
   assert.equal(r.days,2)
 })

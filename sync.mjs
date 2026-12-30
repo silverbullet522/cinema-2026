@@ -1,7 +1,8 @@
+import {year,archiveFile,desktopRoute,posterFile,ticketArt} from './edition.mjs?v=18'
 const repo = 'https://api.github.com/repos/silverbullet522/cinema-2026'
 export const desktop = typeof location !== 'undefined' && location.hostname === '127.0.0.1' &&
   typeof document !== 'undefined' && document.querySelector('meta[name="local-sync"]') !== null
-const endpoint = desktop ? './sync' : repo + '/contents/archive.json'
+const endpoint = desktop ? desktopRoute : repo + '/contents/' + archiveFile
 const author = {name:'silverbullet522',email:'33773466+silverbullet522@users.noreply.github.com'}
 const shaPattern = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
 const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/
@@ -30,7 +31,7 @@ function id(value) {
 }
 function poster(value) {
   text(value,1200)
-  if (value === 'mark.svg' || /^img\/m\d+\.webp$/.test(value)) return value
+  if (value === 'mark.svg' || posterFile(value)) return value
   if (!/^https:\/\/[^\s\\]+$/.test(value)) invalid()
   let url
   try { url = new URL(value) } catch { invalid() }
@@ -55,7 +56,7 @@ function film(row) {
 function show(row) {
   shape(row,['id','film','date','start','end','venue','screen','seats','tags'],['ticket','ticketPoster'])
   const date = text(row.date,10)
-  if (!/^2026-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/.test(date) ||
+  if (!date.startsWith(year+'-') || !/^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/.test(date) ||
       new Date(date + 'T00:00:00Z').toISOString().slice(0,10) !== date) invalid()
   const start = text(row.start,5), end = text(row.end,5,true)
   if (!clock.test(start) || (end && !clock.test(end)) || start===end) invalid()
@@ -68,7 +69,7 @@ function show(row) {
   if (Object.hasOwn(row,'ticket')) out.ticket = text(row.ticket,80,true)
   if (Object.hasOwn(row,'ticketPoster')) {
     const value=text(row.ticketPoster,1200)
-    if(value==='main'||(/^img\/m\d+-(?:teaser|imax|screenx)\.jpg$/.test(value)&&value.startsWith('img/'+out.film+'-')))
+    if(value==='main'||(ticketArt(value)&&value.startsWith('img/'+out.film+'-')))
       out.ticketPoster=value
     else if(value.startsWith('https://'))out.ticketPoster=poster(value)
     else invalid()

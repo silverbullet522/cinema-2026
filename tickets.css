@@ -1,6 +1,6 @@
-@font-face{font-family:TicketKaku;src:url(fonts/ticket-kaku.woff2?v=11);font-weight:700;font-display:swap}
-@font-face{font-family:TicketJP;src:url(fonts/ticket-jp.woff2?v=10);font-weight:600;font-display:swap}
-@font-face{font-family:TicketSC;src:url(fonts/ticket-sc.woff2?v=10);font-weight:600;font-display:swap}
+@font-face{font-family:TicketKaku;src:url(fonts/ticket-kaku.woff2?v=18);font-weight:700;font-display:swap}
+@font-face{font-family:TicketJP;src:url(fonts/ticket-jp.woff2?v=18);font-weight:600;font-display:swap}
+@font-face{font-family:TicketSC;src:url(fonts/ticket-sc.woff2?v=18);font-weight:600;font-display:swap}
 @font-face{font-family:TicketMono;src:url(fonts/ticket-mono.woff2?v=10);font-weight:500;font-display:swap}
 /* Ticket hall */
 #lobby{position:relative;isolation:isolate;background:#071423;overflow:hidden}
@@ -400,6 +400,13 @@ dialog.sheet-dialog{width:min(94%,1030px);background:linear-gradient(127deg,#222
 .layout-switch{display:flex;align-items:center;padding:4px;background:#101216;border-radius:10px;gap:4px;border:1px solid var(--line)}
 .layout-switch button{display:flex;align-items:center;justify-content:center;flex:1;gap:7px;color:var(--muted);height:36px;border-radius:6px;font-weight:600;font-size:13px;white-space:nowrap}
 .layout-switch button[aria-pressed=true]{color:var(--gold);background:#ffbf6326}
+.sheet-layout button{gap:5px;padding:0 3px}
+.sheet-layout i{width:13px;height:17px;border:1.5px solid;border-radius:2px;padding:2px;background:repeating-linear-gradient(currentColor 0 1.5px,transparent 1.5px 3px) content-box}
+.portrait-quantity{flex:1;line-height:40px;text-align:center;border-radius:9px;background:#ffffff08;color:var(--paper);font-size:13px;white-space:nowrap}
+@media(max-width:940px){
+ .sheet-layout button{font-size:12px}
+ .sheet-layout :is(svg,i){display:none}
+}
 .sheet-style{margin-bottom:12px}
 .sheet-style button[aria-pressed=true]{background:#eeece5;color:#201f1c}
 .sheet-style [data-style=album][aria-pressed=true]{background:#f8c876;color:#231b12}

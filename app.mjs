@@ -1,8 +1,9 @@
-import {ticketBook,posterOptions,ticketTexture,texturePicker,bindTexture,annualPapers} from './tickets.mjs?v=17'
-import {createPicker} from './stitch.mjs?v=17'
-import {recap,annualReview} from './recap.mjs?v=17'
-import {summarize,formats,minutes,seal,unseal} from './model.mjs?v=3'
-import {desktop,canEdit,latest,publish,openCloud,SyncError} from './sync.mjs?v=7'
+import {year,archiveFile,draftKey,posterFile,posterPart,yearLink} from './edition.mjs?v=18'
+import {ticketBook,posterOptions,ticketTexture,texturePicker,bindTexture,annualPapers} from './tickets.mjs?v=18'
+import {createPicker} from './stitch.mjs?v=18'
+import {recap,annualReview} from './recap.mjs?v=18'
+import {summarize,formats,minutes,seal,unseal} from './model.mjs?v=18'
+import {desktop,canEdit,latest,publish,openCloud,SyncError} from './sync.mjs?v=18'
 const $=q=>document.querySelector(q)
 const $$=q=>[...document.querySelectorAll(q)]
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -36,7 +37,7 @@ const icons={
 const ico=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]}"/></svg>`
 const mini=(act,icon,title,args='')=>`<button type="button" class="icon" data-do="${act}" title="${title}" aria-label="${title}" ${args}>${ico(icon)}</button>`
 const box=$('#dialog')
-const localName='cinelog-2026-public-draft-v2'
+const localName=draftKey
 let original,view,db,changed=false,page='wall',mode='grid',slide=0,timer,undo,working=false
 const ticketFace=()=>document.documentElement.dataset.ticketFace||'classic'
 try{
@@ -55,15 +56,25 @@ const titleHTML=f=>'<strong>'+esc(title(f))+'</strong>'+(!ja&&f.zh?'<span lang="
 const terms={'其他制式':'その他','特别场':'特別上映','普通场':'通常上映','IMAX 激光 GT':'IMAX レーザー GT','IMAX 激光':'IMAX レーザー','中英字幕':'中国語・英語字幕','4K 修复':'4K リマスター'}
 const term=t=>ja&&Object.hasOwn(terms,t)?terms[t]:t
 const canonical=t=>Object.entries(terms).find(([,v])=>v===t)?.[0]||t
+function yearLinks(){
+ for(const link of $$('.editions a')){
+  const target=link.dataset.year
+  link.href=yearLink(target,page,ja)
+  if(target===year)link.setAttribute('aria-current','page')
+  else link.removeAttribute('aria-current')
+ }
+}
 function language(){
  document.documentElement.lang=tr('zh-CN','ja')
- document.title=tr('映记 · 2026 观影手记','映記 · 2026 映画鑑賞記録')
+ document.title=tr('映记 · '+year+' 观影手记','映記 · '+year+' 映画鑑賞記録')
+ $('.editions').setAttribute('aria-label',tr('观影年份','鑑賞年'))
+ yearLinks()
  $('#logo span').textContent=tr('映记','映記')
  $('#logo').setAttribute('aria-label',tr('映记首页','映記トップ'))
  $('nav').setAttribute('aria-label',tr('页面','メニュー'))
  $$('nav button').forEach((el,i)=>el.textContent=tr(['电影墙','年度回顾','观影票根'][i],['作品一覧','年間まとめ','鑑賞履歴'][i]))
- $('#hero h1').innerHTML=tr('银幕上的','映画と私の')+' <em>2026<svg aria-hidden="true" viewBox="0 0 200 16"><path fill="currentColor" d="M1 15C30 4 145-6 197 6c4 2 2 3-2 3C133 3 72 6 1 15Z"/></svg></em>'
- $('footer span').textContent=tr('映记','映記')+'  /  CINELOG  2026'
+ $('#hero h1').innerHTML=tr('银幕上的','映画と私の')+' <em>'+year+'<svg aria-hidden="true" viewBox="0 0 200 16"><path fill="currentColor" d="M1 15C30 4 145-6 197 6c4 2 2 3-2 3C133 3 72 6 1 15Z"/></svg></em>'
+ $('footer span').textContent=tr('映记','映記')+'  /  CINELOG  '+year
  $('#top').textContent=tr('回到顶部 ↑','トップへ ↑')
  $('#language').innerHTML=ico('globe',17)+tr('日本語','中文')
  $('#language').lang=tr('ja','zh-CN')
@@ -78,8 +89,8 @@ $('#language').onclick=()=>{
 const film=id=>view.catalog.find(f=>f.id===id)
 const byDate=(a,b)=>(b.date+b.start).localeCompare(a.date+a.start)
 const picker=createPicker({$,$$,tr,ico,box,modal,language:()=>ja,getBook:()=>book})
-const covers=[null,'m02','m06','m25','m07','m22']
-const photo=i=>i===0?'img/tokyo.png':i<3?'img/wide'+i+'.jpg':'img/cover'+(i-1)+'.webp'
+const covers=year==='2025'?[null,'m2519','m2509','m2501','m2520','m2512']:[null,'m02','m06','m25','m07','m22']
+const photo=i=>i===0?'img/tokyo.png':year==='2025'?'img/wide25'+i+'.jpg':i<3?'img/wide'+i+'.jpg':'img/cover'+(i-1)+'.webp'
 const two=n=>String(n).padStart(2,'0')
 function hero(){
  const s=view.summary
@@ -138,12 +149,12 @@ function souvenir(annual=false){
  const printView={catalog,summary:view.summary,review}
  const description=annual?tr('收录观影时长、常去影院、重看片单与观影日历。','鑑賞時間、映画館別の記録、再鑑賞作品、鑑賞カレンダーを1枚に。'):
   tr('按初次观看的顺序，收录 '+catalog.length+' 部电影。','初めて観た順に全'+catalog.length+'作品を収録。')
- const sizes=[[2904,3468],[2800,5483],[3000,3000,'1:1'],[2800,3500,'4:5'],[2800,4200,'2:3'],[2160,3840,'9:16']]
+ const sizes=[[2904,3468],[2800,5483],[3000,3000,'1:1'],[2800,3500,'4:5'],[3000,4000,tr('3:4 竖版','3:4 縦')],[2800,4200,'2:3'],[2160,3840,'9:16']]
  const busy=`<span class="printing">${ico('film',26)}${tr('正在冲印…','作成中…')}</span>`
  modal(`<div class="giftContent">
   <div id="printPreview" aria-busy="true">${busy}</div>
   <section>
-   <div class="overline">2026 &nbsp; / &nbsp; FILM ARCHIVE</div>
+   <div class="overline">${year} &nbsp; / &nbsp; FILM ARCHIVE</div>
    <h2 id="modalTitle">${name}</h2>
    <p>${description}</p>
    <div class="printOptions">
@@ -189,7 +200,7 @@ function souvenir(annual=false){
  async function generate(id){
   if(!active(id))return
   try{
-   const [{validSize,renderSouvenir},{timeStamp}]=await Promise.all([import('./souvenir.mjs?v=17'),import('./ticket-pack.mjs?v=15')])
+   const [{validSize,renderSouvenir},{timeStamp}]=await Promise.all([import('./souvenir.mjs?v=18'),import('./ticket-pack.mjs?v=18')])
    if(!active(id))return
    const [width,height]=dims.map(d=>d.valueAsNumber)
    if(!validSize(width,height)){
@@ -304,7 +315,7 @@ function modal(html,cl=''){
  if(!box.open) box.showModal()
  box.scrollTop=0
 }
-const safePoster=s=>/^(img\/m\d+\.webp$|https:\/\/)/.test(s)?s:'mark.svg'
+const safePoster=s=>(posterFile(s)||/^https:\/\//.test(s))?s:'mark.svg'
 function poster(f,extra=''){
  const src=posterOptions(f.id).some(p=>p.source!=='main'&&p.source===f.poster)?f.poster:safePoster(f.poster)
  const backup=f.basePoster?`data-backup="${esc(safePoster(f.basePoster))}"`:''
@@ -332,6 +343,7 @@ function choice(name,label,list,val,icon=''){
  return `<label class="select">${icon?ico(icon,16):''}<select id="${name}" aria-label="${label}">${opts(list,val)}</select>${ico('down',14)}</label>`
 }
 function render(){
+ yearLinks()
  const diary=page==='diary'
  if(!diary)picker.leave()
  book=db?ticketBook(db.shows,{ticketFace,editor:connected(),ja,tr,film,title,titleHTML,poster,ico,mini,term,esc}):null
@@ -402,6 +414,7 @@ function card(f,i){
  const tags=f.formats.filter(t=>!['其他制式','特别场'].includes(t))
  const label=tags.length? ['IMAX','4DX','ScreenX','Dolby','4K'].find(t=>tags.includes(t)):null
  return `<button class="card" data-film="${f.id}"><span class="poster">${poster(f,i>11?'loading="lazy"':'')}
+ ${posterPart(f.poster)?`<span class="poster-part">PART ${posterPart(f.poster)}</span>`:''}
  <span class="inspect">${ico('arrow',19)}</span>
  ${label?`<span class="stamp">${badges([label])}</span>`:''}
  ${f.count>1?`<span class="repeat">${ico('repeat',13)}${f.count}${tr(' 刷','回')}</span>`:''}</span>
@@ -442,7 +455,7 @@ function keepsake(id){
  if(!entry)return
  const {show,film:f}=entry
  modal(`<div class="print-panel">
-  <div class="overline">2026 &nbsp; / &nbsp; № ${esc(entry.serial)}</div>
+  <div class="overline">${year} &nbsp; / &nbsp; № ${esc(entry.serial)}</div>
   <h2 id="modalTitle">${esc(title(f))}</h2>
   <div class="exposure" aria-busy="true"></div>
   ${texturePicker(tr)}
@@ -476,7 +489,7 @@ function keepsake(id){
   if(!src)target.innerHTML=`<span role="status">${ico('ticket',28)}${tr('正在印制…','印刷中…')}</span>`
   let canvas
   try{
-   const [{renderMemento},{timeStamp}]=await Promise.all([import('./memento.mjs?v=15'),import('./ticket-pack.mjs?v=15')])
+   const [{renderMemento},{timeStamp}]=await Promise.all([import('./memento.mjs?v=18'),import('./ticket-pack.mjs?v=18')])
    if(!current())return
    canvas=await renderMemento({...entry,ja,typeface:ticketFace(),texture:ticketTexture()})
    if(!current())return
@@ -522,7 +535,7 @@ function details(id,showId){
  const f=book?.entry(showId)?.film||film(id)
  if(!f)return
  const shows=db.shows.filter(s=>s.film===id).sort(byDate)
- modal(`<div class="filmModal"><aside><button data-do="zoom" aria-label="${tr('缩放海报','ポスターの拡大・縮小')}">${poster(f)}</button></aside><section><div class="overline">2026 &nbsp; / &nbsp; ${f.count}${tr(' 场','回')}</div>
+ modal(`<div class="filmModal"><aside><button data-do="zoom" aria-label="${tr('缩放海报','ポスターの拡大・縮小')}">${poster(f)}</button></aside><section><div class="overline">${year} &nbsp; / &nbsp; ${f.count}${tr(' 场','回')}</div>
  <h2 id="modalTitle">${esc(title(f))}${!ja&&f.provisional?'<small>暂译</small>':''}</h2>${ja||!f.zh?'':'<p lang="ja">'+esc(f.ja)+'</p>'}
  ${shows.length>1?`<button class="combine-visits" data-do="film-sheet" data-movie="${esc(id)}">${ico('stack',17)}${tr('拼接这 '+shows.length+' 场',shows.length+'回分を1枚にまとめる')}</button>`:''}
  ${shows.map(book.compact).join('')}
@@ -550,7 +563,7 @@ function printCollection(){
  if(!view.catalog.length){toast(tr('片单还是空的','作品がありません'));return}
  const entries=book.entries()
  modal(`<div class="dialogbody bundle">
-  <div class="overline">2026 &nbsp; / &nbsp; FILM ARCHIVE</div>
+  <div class="overline">${year} &nbsp; / &nbsp; FILM ARCHIVE</div>
   <h2 id="modalTitle">${tr('全套电影纪念票','全上映回の記念チケット')}</h2>
   <p>${tr('每场一张，共 '+entries.length+' 张。票面包含观影日期、时间、影院、影厅和全部座位。','上映回ごとに1枚、合計'+entries.length+'枚。日時、映画館、スクリーンと全座席が印刷されます。')}</p>
   <div class="bundle-fan">${view.catalog.slice(0,3).map(f=>poster(f)).join('')}</div>
@@ -582,7 +595,7 @@ function printCollection(){
   }
   progress(0,entries.length)
   try{
-   const {packTickets,timeStamp}=await import('./ticket-pack.mjs?v=15')
+   const {packTickets,timeStamp}=await import('./ticket-pack.mjs?v=18')
    const zip=await packTickets({entries:batch,ja,progress,signal})
    if(signal.aborted||!box.open||!pane.isConnected)return
    src=URL.createObjectURL(zip)
@@ -763,7 +776,7 @@ function manage(){
  <label class="check"><input type="checkbox" name="remember">${tr('在此浏览器加密记住令牌','このブラウザに暗号化して保存')}</label>
  <button class="primary" ${busy?'disabled':''}>${tr('连接并自动同步','接続して自動同期')}</button></form>`
  modal(`<div class="dialogbody"><h2 id="modalTitle">${tr('同步与备份','同期とバックアップ')}</h2>
- <h3>${modeLabel}</h3><p class="syncmessage">${esc(statusText())}</p>
+ <h3>${year} · ${modeLabel}</h3><p class="syncmessage">${esc(statusText())}</p>
  ${state==='conflict'?`<p>${tr('两台设备更改了同一条记录。请先导出本机备份，再选择保留哪个版本。','同じ記録に別の変更があります。先に端末のバックアップを保存してから、残す版を選択してください。')}</p>
  <button class="secondary" id="useCloud">${tr('采用云端版本','クラウド版を使う')}</button><button class="secondary" id="useLocal">${tr('用本机完整版本覆盖云端','端末の全記録で上書き')}</button>`:''}
  ${!desktop&&(!connected()||state==='auth')?connect:''}
@@ -773,7 +786,7 @@ function manage(){
  <p>${tr('所有观影详情公开显示，保存、删除与撤销会自动同步到 GitHub。','鑑賞記録はすべて公開されます。保存・削除・元に戻す操作は GitHub に自動で同期されます。')}</p>
  ${connected()?`<details><summary>${tr('备份与恢复','バックアップと復元')}</summary>
  <button class="secondary" id="download">${ico('save')}${tr('导出备份','バックアップを保存')}</button>
- <label>${tr('从 archive.json 恢复','archive.json から復元')}<input id="restore" type="file" accept=".json"></label>
+ <label>${tr('从 '+archiveFile+' 恢复',archiveFile+' から復元')}<input id="restore" type="file" accept=".json"></label>
  ${saved?`<button id="revert" class="secondary">${tr('放弃未同步修改','未送信の変更を破棄')}</button>`:''}
  </details>`:''}</div>`)
  const error=txt=>{if($('#error'))$('#error').textContent=txt}
@@ -805,7 +818,7 @@ function manage(){
  $('#download').onclick=async()=>{
   const file=new Blob([JSON.stringify({version:2,...db},null,1)],{type:'application/json'})
   const a=document.createElement('a')
-  a.href=URL.createObjectURL(file);a.download='archive.json';a.click()
+  a.href=URL.createObjectURL(file);a.download=archiveFile;a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),1000)
  }
  $('#restore').onchange=async e=>{
@@ -856,7 +869,7 @@ function edit(id){
  <label>${tr('本场票根海报','この回のポスター')}<select name="edition"></select></label>
  <label id="edition-url" hidden>${tr('本场海报的公开 HTTPS 图片网址','公開ポスターの HTTPS 画像 URL')}<input name="artwork" type="url" maxlength="1200" placeholder="https://…" disabled>
  <small>${tr('请使用可公开访问、允许跨域导出的竖版图片。','外部利用（CORS）に対応した公開の縦長画像を指定してください。')}</small></label>
- ${field(tr('观影日期（日本时间）','鑑賞日（日本時間）'),'date',row?.date,'min="2026-01-01" max="2026-12-31"','date')}
+ ${field(tr('观影日期（日本时间）','鑑賞日（日本時間）'),'date',row?.date,`min="${year}-01-01" max="${year}-12-31"`,'date')}
  <div class="pair">${field(tr('开始','開始'),'start',row?.start,'','time')}${field(tr('结束（选填）','終了（任意）'),'end',row?.end,'','time').replace(' required','')}</div>
  ${field(tr('影院','映画館'),'venue',row?.venue,'list="venues" maxlength="90"')}<datalist id="venues">${opts(venues,'')}</datalist>
  <div class="pair">${field(tr('影厅号','スクリーン'),'screen',row?.screen,'maxlength="60"')}${field(tr('座位 · 多人用逗号分隔','座席（複数はカンマ区切り）'),'seats',row?.seats.join(', '),'placeholder="F11, F12" maxlength="150"')}</div>
@@ -867,7 +880,7 @@ function edit(id){
  </form></div>`,'editor')
  const form=$('#editform')
  const {edition,artwork}=form.elements
- const labels={main:tr('电影墙主海报','メインポスター'),teaser:tr('先导海报','ティザーポスター'),screenx:'ScreenX',imax:'IMAX'}
+ const labels={main:tr('电影墙主海报','メインポスター'),classic:tr('初映版海报','初公開版ポスター'),teaser:tr('先导海报','ティザーポスター'),screenx:'ScreenX',imax:'IMAX'}
  function showURL(){
   const custom=edition.value==='custom'
   $('#edition-url').hidden=!custom
@@ -1004,14 +1017,14 @@ async function start(){
  if(dest==='diary'){
   document.body.classList.add('collection')
   $('#lobby').hidden=false
-  $('#lobby').innerHTML='<div class="wrap lobby-title"><div class="kicker"><i></i>TICKET COLLECTION</div><h1>'+tr('观影票根','鑑賞記録')+' <em>2026</em></h1></div>'
+  $('#lobby').innerHTML='<div class="wrap lobby-title"><div class="kicker"><i></i>TICKET COLLECTION</div><h1>'+tr('观影票根','鑑賞記録')+' <em>'+year+'</em></h1></div>'
  }else{
   $('#still').src=photo(0)
   $('#hero').hidden=false
  }
  try{
   try{
-   const res=await fetch('./archive.json?v=16',{cache:'no-cache'})
+   const res=await fetch('./'+archiveFile+'?v=18',{cache:'no-cache'})
    if(!res.ok)throw Error()
    original=await res.json();db=openCloud(original)
   }catch{
@@ -1022,7 +1035,7 @@ async function start(){
   view=summarize(db)
   changePage(dest)
  }catch{
-  $('#results').innerHTML=ja?'<p>読み込めませんでした。<a href="./">再読み込み</a></p>':'<p>片单加载失败。请检查网络，<a href="./">重新载入</a>。</p>'
+  $('#results').innerHTML=ja?'<p>読み込めませんでした。<a href="?year='+year+'">再読み込み</a></p>':'<p>片单加载失败。请检查网络，<a href="?year='+year+'">重新载入</a>。</p>'
   return
  }
  if(!desktop){
@@ -1035,17 +1048,18 @@ async function start(){
   }catch{}
  }
  if(!box.open&&dest==='diary'&&langs.has('show'))keepsake(langs.get('show'))
- if(!box.open&&langs.get('print')==='group'&&dest==='diary'){
+ if(!box.open&&['group','portrait'].includes(langs.get('print'))&&dest==='diary'){
+  const portrait=langs.get('print')==='portrait'
   const ids=new Set((langs.get('shows')||'').split(','))
-  const group=Array.from(ids,id=>book.entry(id)).filter(Boolean)
-  if(group.length>=2)picker.preview(group)
+  const group=portrait&&!langs.has('shows')?book.entries():Array.from(ids,id=>book.entry(id)).filter(Boolean)
+  picker.preview(group,portrait?'portrait':'chosen')
  }
  if(!box.open&&langs.get('print')==='monthly'&&dest==='diary'){
   const period=langs.get('printMonth')
   const group=period?book.entries().filter(e=>e.show.date.startsWith(period+'-')):[]
   if(group.length){
    if(langs.get('posters')==='main')for(const e of group)e.film=film(e.show.film)
-   picker.preview(group,true)
+   picker.preview(group,'month')
   }else $('[data-do="monthly"]')?.click()
  }
  if(!box.open&&langs.get('print')==='poster')souvenir()

@@ -6,19 +6,25 @@
 <meta name="theme-color" content="#0d0e10">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data: https:; connect-src 'self' https://api.github.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>映记 · 2026 观影手记</title>
-<meta name="description" content="2026 年的电影收藏。浏览日本版海报、双语片名和年度观影统计。">
+<title>映记 · 观影手记</title>
+<meta name="description" content="按年浏览日本版电影海报、双语片名、观影票根和年度回顾。">
 <link rel="icon" href="./mark.svg?v=3">
-<link rel="preload" as="fetch" href="./archive.json?v=16" crossorigin>
+<link rel="modulepreload" href="./edition.mjs?v=18">
 <link rel="preload" as="font" href="./fonts/barlow.woff2" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./style.css?v=17">
-<link rel="stylesheet" href="./recap.css?v=17">
-<link rel="stylesheet" href="./tickets.css?v=13">
-<script type="module" src="./app.mjs?v=17"></script>
+<link rel="stylesheet" href="./style.css?v=18">
+<link rel="stylesheet" href="./recap.css?v=18">
+<link rel="stylesheet" href="./tickets.css?v=18">
+<script type="module" src="./app.mjs?v=18"></script>
 </head>
 <body>
 <header><div class="wrap nav">
-<button id="logo" aria-label="映记首页"><img src="mark.svg?v=3" alt="" width="46" height="42"><span>映记</span><small>CINELOG</small></button>
+<div class="identity">
+ <button id="logo" aria-label="映记首页"><img src="mark.svg?v=3" alt="" width="46" height="42"><span>映记</span><small>CINELOG</small></button>
+ <div class="editions" role="group" aria-label="观影年份">
+  <a href="?year=2025" data-year="2025">2025</a>
+  <a href="?year=2026" data-year="2026">2026</a>
+ </div>
+</div>
 <nav aria-label="页面"><button data-page="wall" aria-current="page">电影墙</button><button data-page="year">年度回顾</button><button data-page="diary">观影票根</button></nav>
 <div class="tools"><button id="language" lang="ja">日本語</button><button id="access">管理</button></div>
 </div></header>
@@ -30,7 +36,7 @@
 <div class="wrap splash">
 <div class="foreword">
 <div class="kicker"><i></i> MY YEAR IN CINEMA</div>
-<h1>银幕上的 <em>2026</em></h1>
+<h1>银幕上的 <em></em></h1>
 <div class="metrics" id="metrics"></div>
 <div id="gifts"></div>
 </div>
@@ -49,7 +55,7 @@
 <div id="pick-bar" hidden></div>
 <noscript>请启用 JavaScript 后查看片单。</noscript>
 </div></main>
-<footer class="wrap"><span>映记 &nbsp; / &nbsp; CINELOG &nbsp; 2026</span><button id="top">回到顶部 ↑</button></footer>
+<footer class="wrap"><span>映记 &nbsp; / &nbsp; CINELOG</span><button id="top">回到顶部 ↑</button></footer>
 <dialog id="dialog" aria-labelledby="modalTitle"></dialog>
 <div id="toast" role="status" hidden></div>
 </body></html>
