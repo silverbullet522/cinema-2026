@@ -36,6 +36,14 @@ export function press(shows){
 }
 export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,mini,term,esc}){
  const records=press(shows)
+ const byId=new Map(shows.map(s=>[s.id,s]))
+ function entry(id){
+  const show=byId.get(id)
+  if(!show)return
+  const {watch,serial}=records.get(id)
+  return {film:film(show.film),show,serial,watch,...stock(show.film)}
+ }
+ const entries=()=>Array.from(records.keys(),entry)
  const seals=[
   ['standard',tr('独享银幕','ひとり映画'),tr('一个人看的场次','ひとりで観た回')],
   ['duo',tr('结伴同行','一緒に映画'),tr('同场两张票或以上','同じ回でチケットが2枚以上')],
@@ -47,7 +55,7 @@ export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,m
  const qty=n=>n+tr(' 场','回')
  const find=k=>seals.find(x=>x.id===k)
  const applies=(s,k)=>!k||records.get(s.id).seals.includes(k)
- const info=(f,s,detail=false)=>`<button class="keep" data-do="keepsake" data-movie="${esc(f.id)}" title="${tr('生成可分享的纪念票','記念チケットを作成')}">${ico('ticket',17)}${tr('纪念票','記念券')}</button>
+ const info=(f,s,detail=false)=>`<button class="keep" data-do="keepsake" data-id="${esc(s.id)}" title="${tr('生成本场的纪念票','この回の記念チケットを作成')}">${ico('ticket',17)}${tr('纪念票','記念券')}</button>
   ${editor?`<span class="stub-actions">${mini('edit','edit',tr('修改场次','鑑賞記録を編集'),'data-id="'+esc(s.id)+'"')}${mini('delete','bin',tr('删除场次','鑑賞記録を削除'),'data-id="'+esc(s.id)+'"')}</span>`:detail?'' :`<button class="view-film" data-film="${esc(f.id)}">${tr('详情','詳細')}${ico('right',15)}</button>`}`
  const attrs=f=>{
   const {paper,ink,dye}=stock(f.id)
@@ -70,7 +78,7 @@ export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,m
   const day=ja?'日月火水木金土'[weekday]:'周'+'日一二三四五六'[weekday]
   const pic=esc(f.id)
   const fullTitle=esc(title(f))
-  return `<article class="admission" ${attrs(f)}>
+  return `<article class="admission" data-show="${esc(s.id)}" ${attrs(f)}>
     <div class="pass">
       <button class="stub-art" data-film="${pic}" aria-label="${tr('查看电影','作品の詳細')} · ${fullTitle}">${poster(f,'loading="lazy"')}</button>
       <div class="stub-copy">
@@ -89,6 +97,7 @@ export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,m
         <div class="stub-code"><i aria-hidden="true"></i><span>CL 26 · ${serial}</span></div>
       </div>
     </div>
+    <button class="pick-ticket" data-do="pick-ticket" data-id="${esc(s.id)}" aria-label="${tr('选择','選択')} ${esc(s.date)} ${esc(s.start)} · ${fullTitle}" aria-pressed="false" hidden><span></span></button>
   </article>`
  }
  function gallery(rows,active){
@@ -101,7 +110,7 @@ export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,m
   return `<div class="ledger">${Array.from(groups,([m,items])=>{
    const name=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'][+m-1]
    const count=items.reduce((n,s)=>n+s.seats.length,0)
-   return `<section class="issue"><h3><b>${m}</b><span>月</span><small>${name}</small><i></i><span>${qty(items.length)} · ${count}${tr(' 张票','枚')}</span></h3>
+   return `<section class="issue"><h3><b>${m}</b><span>月</span><small>${name}</small><i></i><span>${qty(items.length)} · ${count}${tr(' 张票','枚')}</span><button data-do="pick-month" data-month="${m}" hidden></button></h3>
      <div class="spreads">${items.map(s=>card(s,active)).join('')}</div></section>`
   }).join('')}</div>`
  }
@@ -137,5 +146,5 @@ export function ticketBook(shows,{editor,ja,tr,film,title,titleHTML,poster,ico,m
      <strong>${total?qty(total):tr('待解锁','未獲得')}</strong>${ico('right',16)}</button>`).join('')}</div>
   </section>`
  }
- return {gallery,compact,lobby,album,applies,find}
+ return {gallery,compact,lobby,album,applies,find,entry,entries}
 }

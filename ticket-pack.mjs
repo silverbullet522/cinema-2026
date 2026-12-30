@@ -1,5 +1,4 @@
-import {renderMemento} from './memento.mjs?v=4'
-import {stock} from './tickets.mjs?v=4'
+import {renderMemento} from './memento.mjs?v=5'
 
 const utf8 = new TextEncoder()
 const table = Uint32Array.from({length:256}, (_,i) => {
@@ -13,22 +12,26 @@ function crc32(bytes) {
   return (~crc)>>>0
 }
 
-function filename(film, ja, number) {
+export function ticketFilename({film,show,serial}, ja=false) {
+  const number = String(serial).padStart(3,'0')
+  const date = show.date
+  const time = String(show.start).replace(':','').padStart(4,'0')
+  if (!/^\d{3,5}$/.test(number) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{4}$/.test(time))
+    throw new TypeError('Invalid ticket number, date or time')
   const title = String((ja ? film.ja : film.zh || film.ja) || '').normalize('NFC')
     .replace(/[<>:"/\\|?*\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '')
     .replace(/\s+/g,' ').trim()
   // Even 48 four-byte characters fit comfortably in a ZIP path component.
   const stem = Array.from(title).slice(0,48).join('').replace(/[ .]+$/,'') || 'CINELOG'
-  return utf8.encode(String(number).padStart(2,'0') + ' ' + stem + '.png')
+  return [number,date,time,stem].join(' ') + '.png'
 }
 
 function check(signal) {
   if (signal?.aborted) throw new DOMException('Ticket export cancelled','AbortError')
 }
 
-async function renderPNG(film, ja, signal) {
-  const {paper, ink} = stock(film.id)
-  const canvas = await renderMemento({film,ja,paper,ink})
+async function renderPNG(entry, ja, signal) {
+  const canvas = await renderMemento({...entry,ja})
   try {
     check(signal)
     const png = await new Promise(resolve => canvas.toBlob(resolve,'image/png'))
@@ -42,9 +45,9 @@ async function renderPNG(film, ja, signal) {
 
 // PNG is already compressed. Store each blob directly, retaining only the
 // small directory entries and one temporary PNG byte buffer for the CRC.
-export async function packTickets({catalog, ja=false, progress, signal}) {
+export async function packTickets({entries, ja=false, progress, signal}) {
   check(signal)
-  const total = catalog.length
+  const total = entries.length
   if (total >= 0xffff) throw new RangeError('Too many tickets for ZIP32')
   const parts = [], directory = []
   let offset = 0, directorySize = 0
@@ -52,9 +55,9 @@ export async function packTickets({catalog, ja=false, progress, signal}) {
 
   for (let i=0; i<total; i++) {
     check(signal)
-    const film = catalog[i]
-    const name = filename(film,ja,i+1)
-    const png = await renderPNG(film,ja,signal)
+    const entry = entries[i]
+    const name = utf8.encode(ticketFilename(entry,ja))
+    const png = await renderPNG(entry,ja,signal)
     const entrySize = 30 + name.length + png.size
     directorySize += 46 + name.length
     if (offset + entrySize + directorySize + 22 >= 0xffffffff)

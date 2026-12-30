@@ -1,4 +1,4 @@
-// The collectible is made solely from one public catalog entry.
+// Each print represents one screening. The stub holds every seat in that show.
 // The stripes are decorative, not a scannable cinema ticket.
 const W=2680, H=1024, tear=2240
 const sans='"Hiragino Sans","Yu Gothic UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif'
@@ -6,22 +6,39 @@ const print='800 128px Barlow, Impact, sans-serif'
 const slant='italic 400 180px Reel, Georgia, serif'
 const jp='700 150px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","MS PMincho",serif'
 const cn='700 150px "Songti SC","Noto Serif CJK SC","SimSun","Microsoft YaHei",serif'
-const formatNames={'特别场':'特別上映','其他制式':'その他','普通场':'通常上映'}
+const formatNames={
+  '特别场':'特別上映','其他制式':'その他','普通场':'通常上映',
+  'IMAX 激光 GT':'IMAX レーザー GT','IMAX 激光':'IMAX レーザー',
+  '中英字幕':'中国語・英語字幕','4K 修复':'4K リマスター'
+}
+const details='800 116px Barlow,'+sans
+
+async function loadPhoto(src,timeout){
+  const image=new Image()
+  let timer
+  try{
+    const loaded=new Promise(resolve=>{
+      image.onload=image.onerror=resolve
+      timer=setTimeout(resolve,timeout)
+    })
+    image.src=src
+    if(image.decode)await Promise.race([loaded,image.decode().catch(()=>null)])
+    else await loaded
+    // A completed image can still be drawn if decode() is delayed in a
+    // background tab. Let drawImage decode it synchronously in that case.
+    return image.complete && image.naturalWidth && image.naturalHeight ? image : null
+  }catch{return null}
+  finally{clearTimeout(timer);image.onload=image.onerror=null}
+}
 
 async function artwork(path){
   // No remote posters, even those that would allow CORS.
   if(!/^img\/m[0-9]+\.webp$/.test(path))return null
   const src=new URL(path,location.href)
   if(src.origin!==location.origin)return null
-  const image=new Image()
-  image.crossOrigin='anonymous'
-  let timer
-  try{
-    image.src=src.href
-    await Promise.race([image.decode(),new Promise(resolve=>{timer=setTimeout(resolve,7000)})])
-    return image.complete && image.naturalWidth ? image : null
-  }catch{return null}
-  finally{clearTimeout(timer)}
+  const photo=await loadPhoto(src.href,18000) || await loadPhoto(src.href,30000)
+  if(!photo)console.warn('Using CINELOG artwork after two failed poster loads:',path)
+  return photo
 }
 
 // Tiny repeated paper fibres are laid below the ink. The photograph is drawn
@@ -152,8 +169,8 @@ function titles(c,p,film,ja,x,width){
   const subtitle=!ja&&film.zh&&film.zh!==film.ja?film.ja:''
   const font=ja||!film.zh?jp:cn
   const lines=titleLines(c,main,font)
-  const block=subtitle?302:376
-  const maxH=Math.min(230,block/(lines.length*1.18-.18))
+  const block=subtitle?228:301
+  const maxH=Math.min(186,block/(lines.length*1.18-.18))
   c.save()
   c.font=font
   let h=maxH
@@ -162,9 +179,9 @@ function titles(c,p,film,ja,x,width){
     h=Math.min(h,width*(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent||140)/(m.width||1))
   }
   c.restore()
-  const start=464-(h*(lines.length*1.18-.18)+(subtitle?94:0))/2
+  const start=383-(h*(lines.length*1.18-.18)+(subtitle?79:0))/2
   lines.forEach((line,i)=>p.text(line,font,x,start+i*h*1.18,width,h))
-  if(subtitle)p.text(subtitle,'500 58px '+sans,x,start+h*(lines.length*1.18-.18)+47,width,47,'left',2,.78)
+  if(subtitle)p.text(subtitle,'500 58px '+sans,x,start+h*(lines.length*1.18-.18)+34,width,45,'left',2,.78)
 }
 
 function seal(c,ja,random){
@@ -200,34 +217,65 @@ function seal(c,ja,random){
     s.fillRect(random()*360-180,random()*360-180,random()*4+.5,random()*3+.5)
   }
   c.save()
-  c.translate(tear-256,822)
+  c.translate(tear-215,858)
   c.rotate(-Math.PI/11)
   c.globalAlpha=.85
-  c.drawImage(stamp,-168,-168,336,336)
+  c.drawImage(stamp,-146,-146,292,292)
   c.restore()
 }
 
-function stub(c,p,ja,film,random){
-  const x=tear+73,w=W-tear-146
-  p.text('SOUVENIR',print,x,82,w,58,'center',11)
-  p.text(ja?'鑑賞記念券':'观影纪念票','700 60px '+sans,x,174,w,34,'center',12)
-  p.line(x,248,x+w,248,2,.68)
-  // The ornamental bar widths are seeded by the public catalog id only.
+function screening(p,show,ja,x,w){
+  const {date,start,end,venue,tags}=show
+  const clock=end ? start+' – '+(end<=start?(ja?'翌日 ':'次日 '):'')+end
+    : start+(ja?'  開映':'  开场')
+  const split=x+w*.47
+  p.line(x,576,x+w,576,3,.7)
+  p.text(date.replaceAll('-','.'),print,x,620,split-x-58,89,'left',3)
+  p.line(split,622,split,707,2,.48)
+  p.text(clock,details,split+58,624,x+w-split-58,81,'right',1)
+  // Leave the lower right clear for the hand-stamped seal.
+  p.text(venue,'700 92px '+sans,x,765,w-302,68)
+  const names=tags.length ? tags.map(t=>ja&&Object.hasOwn(formatNames,t)?formatNames[t]:t)
+    : [ja?'通常上映':'普通场']
+  p.text(names.join('  ·  '),details,x,884,w-302,58,'left',1,.8)
+}
+
+function stub(c,p,ja,show,serial,random){
+  const x=tear+57,w=W-tear-114
+  const label='700 60px '+sans
+  p.text('SOUVENIR',print,x,67,w,55,'center',11)
+  p.text(ja?'鑑賞記念券':'观影纪念票',label,x,151,w,32,'center',12)
+  p.line(x,221,x+w,221,2,.68)
+  p.text(ja?'スクリーン':'影厅',label,x,258,w,34,'center',5,.76)
+  const screen=show.screen||'—'
+  const floor=/^(.+?)(（[^）]+）)$/.exec(screen)
+  if(floor){
+    p.text(floor[1],details,x,321,w,54,'center',2)
+    p.text(floor[2],details,x,393,w,34,'center')
+  }else p.text(screen,details,x,327,w,99,'center',2)
+  p.line(x,465,x+w,465,2,.48)
+  p.text(ja?'座席':'座位',label,x,498,w,34,'center',5,.76)
+  const seats=show.seats.length?show.seats:['—']
+  const cols=seats.length<3?1:Math.ceil(Math.sqrt(seats.length))
+  const rows=Math.ceil(seats.length/cols)
+  const gap=Math.min(14,68/rows),cellW=(w+gap)/cols,cellH=(154+gap)/rows
+  seats.forEach((seat,i)=>{
+    const row=Math.floor(i/cols),num=Math.min(cols,seats.length-row*cols)
+    const left=x+(i%cols+(cols-num)/2)*cellW
+    p.text(seat,details,left,562+row*cellH,cellW-gap,cellH-gap,'center',3)
+  })
   c.save()
   c.globalAlpha=.93
-  for(let y=293;y<820;){
-    const n=2+Math.floor(random()*10)
-    c.fillRect(x+10,y,w-20,n)
-    y+=n+3+Math.floor(random()*7)
+  for(let bar=x;bar<x+w-12;){
+    const n=2+Math.floor(random()*9)
+    c.fillRect(bar,768,n,96)
+    bar+=n+3+Math.floor(random()*6)
   }
   c.restore()
-  p.line(x,869,x+w,869,2,.68)
-  const m=/^m(\d+)$/.exec(film.id)
-  const serial=m?'C26 – '+m[1].padStart(3,'0'):'CINELOG'
-  p.text(serial,'bold 50px monospace',x,908,w,37,'center',5)
+  p.text('C26 – '+serial,'bold 50px monospace',x,907,w,37,'center',5)
 }
 
-export async function renderMemento({film,ja=false,paper='#ffe1ab',ink='#312117'}){
+export async function renderMemento({film,show,serial,watch,ja=false,paper='#ffe1ab',ink='#312117'}){
   const picture=artwork(film.poster)
   if(document.fonts)await Promise.allSettled([
     document.fonts.load(print,'CINELOG 01'),document.fonts.load(slant,'2026'),
@@ -236,16 +284,17 @@ export async function renderMemento({film,ja=false,paper='#ffe1ab',ink='#312117'
   const photo=await picture
   const canvas=document.createElement('canvas')
   canvas.width=W;canvas.height=H
+  if(!photo && canvas.dataset)canvas.dataset.posterFallback='true'
   const c=canvas.getContext('2d')
   if(!c)throw Error('Canvas unavailable')
   c.imageSmoothingEnabled=true
   c.imageSmoothingQuality='high'
   let seed=2026
-  for(const ch of String(film.id))seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0
+  for(const ch of film.id+serial)seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0
   const random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
   const p=pen(c,ink)
   const posterW=photo?Math.round(H*photo.naturalWidth/photo.naturalHeight):724
-  const x=posterW+100,w=tear-x-92
+  const x=posterW+86,w=tear-x-86
   c.save()
   c.beginPath()
   if(c.roundRect)c.roundRect(0,0,W,H,44)
@@ -263,30 +312,20 @@ export async function renderMemento({film,ja=false,paper='#ffe1ab',ink='#312117'
   p.line(posterW,0,posterW,H,4,.9)
   p.line(tear,66,tear,H-66,3,.6,[14,13])
   c.fillStyle=ink
-  reel(c,x+44,127,44,ink)
-  p.text('CINELOG',print,x+120,92,392,71,'left',13)
-  p.text('2026',slant,x+w-366,74,366,101,'right')
-  p.line(x,222,x+w,222,4,.85)
-  p.line(x,234,x+w,234,1.5,.8)
+  reel(c,x+39,98,39,ink)
+  p.text('CINELOG',print,x+107,67,354,63,'left',13)
+  if(film.count>1){
+    const repeat=(ja?'鑑賞  ':'观影  ')+watch+' / '+film.count
+    p.text(repeat,details,x+505,77,w-853,43,'center',3,.8)
+  }
+  p.text('2026',slant,x+w-313,53,313,89,'right')
+  p.line(x,178,x+w,178,4,.85)
+  p.line(x,190,x+w,190,1.5,.8)
   titles(c,p,film,ja,x,w)
-  p.line(x,708,tear-441,708,3,.65)
-  p.line(x+234,760,x+234,932,2,.44)
-  const label='700 54px '+sans
-  p.text(ja?'鑑賞回数':'观影次数',label,x,764,196,35,'left',4,.78)
-  p.text(String(film.count).padStart(2,'0'),print,x,835,188,100)
-  const tagX=x+295,tagW=tear-445-tagX
-  p.text(ja?'上映形式':'放映制式',label,tagX,764,tagW,35,'left',4,.78)
-  const names=(film.formats||[]).map(t=>ja&&Object.hasOwn(formatNames,t)?formatNames[t]:t)
-  const formatFont='800 116px Barlow,'+sans
-  const text=names.length?names.join('  ·  '):(ja?'通常上映':'普通场')
-  if(names.length>3){
-    const i=Math.ceil(names.length/2)
-    p.text(names.slice(0,i).join('  ·  '),formatFont,tagX,822,tagW,51)
-    p.text(names.slice(i).join('  ·  '),formatFont,tagX,891,tagW,51)
-  }else p.text(text,formatFont,tagX,843,tagW,84)
+  screening(p,show,ja,x,w)
   seal(c,ja,random)
   c.fillStyle=ink
-  stub(c,p,ja,film,random)
+  stub(c,p,ja,show,serial,random)
   c.restore()
   // Real transparency lets the cuts show any background behind the PNG.
   c.globalCompositeOperation='destination-out'
