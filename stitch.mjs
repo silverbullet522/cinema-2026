@@ -1,4 +1,4 @@
-import {ticketTexture,texturePicker,bindTexture} from './tickets.mjs?v=13'
+import {ticketTexture,texturePicker,bindTexture} from './tickets.mjs?v=15'
 
 const monthKey=entry=>entry.show.date.slice(0,7)
 const monthLabel=key=>key.slice(0,4)+'年'+Number(key.slice(5))+'月'
@@ -256,7 +256,7 @@ ${texturePicker(tr)}
    process.hidden=false;report(0,items.length)
    try{
     const [{renderSheet,sheetSize},{timeStamp,packSheets}]=await Promise.all([
-     import('./contact-sheet.mjs?v=14'),import('./ticket-pack.mjs?v=13')
+     import('./contact-sheet.mjs?v=15'),import('./ticket-pack.mjs?v=15')
     ])
     if(!current())return
     status.textContent=describe(sheetSize(items.length,columns,theme))

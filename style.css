@@ -211,10 +211,13 @@ dialog>.icon{position:absolute;right:12px;top:12px;z-index:3;background:#303238;
 #printPreview img{max-height:74dvh;max-width:100%}
 .printing{color:var(--gold)}
 .printing svg{margin:0 auto 10px}
-.giftContent section{padding:40px 10%}
+.giftContent section{padding:40px 10%;container-type:inline-size}
 .giftContent h2{margin:10px 0 6px;font:700 clamp(22px,2vw,30px)/1.35 var(--serif)}
 .giftContent p{color:var(--muted);font-size:13px;line-height:1.65;margin:0}
-.printOptions{display:grid;gap:17px;margin:26px 0 21px}
+.printOptions{display:grid;gap:16px;margin:23px 0 18px}
+.printOptions .ticket-paper{margin:0}
+.printOptions .ticket-paper>div{gap:5px}
+.printOptions .ticket-paper button{padding-block:7px}
 .printOptions label{font-size:13px;color:#d4d4da;cursor:pointer}
 .printOptions :is(select,input[type=number]){display:block;width:100%;margin-top:7px;background:#101115;border:1px solid #ffffff28;border-radius:8px;padding:10px 12px;color:var(--paper);font:500 15px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .printOptions select{cursor:pointer}
@@ -235,16 +238,19 @@ dialog>.icon{position:absolute;right:12px;top:12px;z-index:3;background:#303238;
 .zoomed .giftContent{display:block}
 @media(max-width:700px){
  .gift{width:min(94%,480px);max-height:94dvh}
- .giftContent{display:block}
- #printPreview{min-height:calc(38dvh + 28px);padding:14px}
- #printPreview img{max-height:38dvh}
+ .gift:not(.zoomed) .giftContent{display:flex;flex-direction:column;align-items:stretch}
+ .gift:not(.zoomed) .giftContent section{display:contents}
+ .gift>.icon{top:7px;right:9px}
+ #printPreview{--print-height:clamp(155px,calc(91dvh - 413px),42dvh);min-height:calc(var(--print-height) + 28px);padding:14px}
+ .giftContent:has(#printPure:checked) #printPreview{--print-height:clamp(155px,calc(91dvh - 318px),48dvh)}
+ .giftContent:has(#printCustom:not([hidden])) #printPreview{--print-height:clamp(145px,calc(91dvh - 485px),37dvh)}
+ #printPreview img{max-height:var(--print-height)}
  .giftContent .overline,.giftContent p{display:none}
- .giftContent h2{font-size:21px;margin:0}
- .giftContent section{padding:18px 22px}
- .printOptions{gap:12px;margin:13px 0 15px}
+ .giftContent h2{order:-1;font-size:19px;margin:0;padding:12px 54px 11px 18px}
+ .printOptions{gap:12px;margin:15px 20px;container-type:inline-size}
  .printOptions :is(select,input[type=number]){font-size:16px;padding:7px 10px;margin-top:5px}
  .printTones span{padding:8px}
- #printTools{min-height:65px;gap:6px}
+ #printTools{min-height:65px;gap:6px;margin:0 20px 17px}
  #printTools .primary{min-height:42px}
 }
 #printPreview.zoom{display:block;max-height:88dvh;overflow:auto;padding:0}

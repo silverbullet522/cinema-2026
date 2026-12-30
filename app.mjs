@@ -1,5 +1,5 @@
-import {ticketBook,posterOptions,ticketTexture,texturePicker,bindTexture} from './tickets.mjs?v=13'
-import {createPicker} from './stitch.mjs?v=14'
+import {ticketBook,posterOptions,ticketTexture,texturePicker,bindTexture} from './tickets.mjs?v=15'
+import {createPicker} from './stitch.mjs?v=15'
 import {recap} from './recap.mjs?v=3'
 import {summarize,formats,minutes,seal,unseal} from './model.mjs?v=3'
 import {desktop,canEdit,latest,publish,openCloud,SyncError} from './sync.mjs?v=7'
@@ -146,7 +146,8 @@ function souvenir(){
     <div id="printCustom" hidden>
      ${[tr('宽度','幅'),tr('高度','高さ')].map((label,i)=>`<label>${label} (px)<input type="number" min="600" max="8192" inputmode="numeric" value="${i?3468:2904}"></label>`).join('')}
     </div>
-    <div class="printTones">
+    ${texturePicker(tr,tr('海报纸张','用紙'))}
+    <div class="printTones" role="group" aria-label="${tr('海报背景','背景色')}">
      <label><input type="radio" name="printTone" value="light" checked><span>${tr('暖白','アイボリー')}</span></label>
      <label><input type="radio" name="printTone" value="dark"><span>${tr('墨黑','墨黒')}</span></label>
     </div>
@@ -180,7 +181,7 @@ function souvenir(){
  async function generate(id){
   if(!active(id))return
   try{
-   const [{validSize,renderSouvenir},{timeStamp}]=await Promise.all([import('./souvenir.mjs?v=9'),import('./ticket-pack.mjs?v=13')])
+   const [{validSize,renderSouvenir},{timeStamp}]=await Promise.all([import('./souvenir.mjs?v=15'),import('./ticket-pack.mjs?v=15')])
    if(!active(id))return
    const [width,height]=dims.map(d=>d.valueAsNumber)
    if(!validSize(width,height)){
@@ -189,7 +190,7 @@ function souvenir(){
     return
    }
    const pure=$('#printPure').checked,dark=$('input[name="printTone"]:checked').value==='dark'
-   const canvas=await renderSouvenir({view:printView,ja,width,height,pure,dark,cache})
+   const canvas=await renderSouvenir({view:printView,ja,width,height,pure,dark,texture:ticketTexture(),typeface:ticketFace(),cache})
    let blob
    try{
     if(!active(id))return
@@ -214,6 +215,7 @@ function souvenir(){
  function refresh(){
   clear()
   const id=version
+  box.querySelector('.ticket-paper').hidden=$('#printPure').checked
   custom.hidden=size.value!=='custom'
   if(custom.hidden)size.value.split('x').forEach((v,i)=>{dims[i].value=v})
   preview.setAttribute('aria-busy','true')
@@ -222,6 +224,7 @@ function souvenir(){
   // Serialize full-resolution renders to limit memory on phones.
   timer=setTimeout(()=>{pending=pending.then(()=>generate(id))},custom.hidden?0:300)
  }
+ bindTexture(box,refresh)
  $('.printOptions').oninput=refresh
  refresh()
 }
@@ -462,7 +465,7 @@ function keepsake(id){
   if(!src)target.innerHTML=`<span role="status">${ico('ticket',28)}${tr('正在印制…','印刷中…')}</span>`
   let canvas
   try{
-   const [{renderMemento},{timeStamp}]=await Promise.all([import('./memento.mjs?v=13'),import('./ticket-pack.mjs?v=13')])
+   const [{renderMemento},{timeStamp}]=await Promise.all([import('./memento.mjs?v=15'),import('./ticket-pack.mjs?v=15')])
    if(!current())return
    canvas=await renderMemento({...entry,ja,typeface:ticketFace(),texture:ticketTexture()})
    if(!current())return
@@ -568,7 +571,7 @@ function printCollection(){
   }
   progress(0,entries.length)
   try{
-   const {packTickets,timeStamp}=await import('./ticket-pack.mjs?v=13')
+   const {packTickets,timeStamp}=await import('./ticket-pack.mjs?v=15')
    const zip=await packTickets({entries:batch,ja,progress,signal})
    if(signal.aborted||!box.open||!pane.isConnected)return
    src=URL.createObjectURL(zip)

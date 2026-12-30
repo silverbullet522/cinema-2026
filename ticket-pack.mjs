@@ -1,4 +1,4 @@
-import {renderMemento} from './memento.mjs?v=13'
+import {renderMemento} from './memento.mjs?v=15'
 
 const utf8 = new TextEncoder()
 const table = Uint32Array.from({length:256}, (_,i) => {

@@ -13,8 +13,7 @@ try{
  if(textures.some(([id])=>id===saved))texture=saved
 }catch{}
 export const ticketTexture=()=>texture
-export function texturePicker(tr){
- const label=tr('票根纸张','用紙')
+export function texturePicker(tr,label=tr('票根纸张','用紙')){
  return `<div class="ticket-paper" role="group" aria-label="${label}">
   <span>${label}<small>${tr('随海报配色','ポスターに合わせた色')}</small></span>
   <div>${textures.map(([id,zh,ja])=>`<button type="button" data-texture="${id}" aria-pressed="${id===texture}"><i aria-hidden="true"></i>${tr(zh,ja)}</button>`).join('')}</div>

@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {renderMemento,posterHue} from './memento.mjs'
+import {renderSouvenir} from './souvenir.mjs'
 import {summarize} from './model.mjs'
 import {press,screeningFilm,stock} from './tickets.mjs'
 
@@ -11,7 +12,7 @@ const index=press(archive.shows)
 
 // Capture text on the ticket and on any intermediate canvases, including
 // stamps where a word can be printed one curved letter at a time.
-function mockBrowser(t){
+function mockBrowser(t,drawn=[]){
   const text=[]
   const noop=()=>{}
   const gradient=()=>({addColorStop:noop})
@@ -21,6 +22,8 @@ function mockBrowser(t){
     const ctx=new Proxy({
       canvas:sheet,globalAlpha:1,font:'16px sans-serif',
       fillText:record,strokeText:record,
+      drawImage(im){if(im instanceof Poster&&sheet.width>=600)drawn.push(im.path)},
+      getImageData:()=>({data:[20,150,168,255]}),
       createLinearGradient:gradient,createRadialGradient:gradient,
       createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4),width:w,height:h}),
       measureText(value){
@@ -37,7 +40,7 @@ function mockBrowser(t){
     naturalWidth=566
     naturalHeight=800
     complete=true
-    set src(_){queueMicrotask(()=>this.onload?.())}
+    set src(path){this.path=path;queueMicrotask(()=>this.onload?.())}
     async decode(){}
   }
   const globals={
@@ -113,3 +116,35 @@ test('paper sampling follows the current artwork and ignores monochrome or trans
   assert.equal(posterHue([...grey,30,30,156,255]),240)
   assert.equal(posterHue([244,194,161,255,214,162,118,255,11,117,117,255]),180)
 })
+
+// Capture the finished print, including text drawn inside the circular seal.
+for(const ja of [false,true]){
+  test((ja?'ja':'zh')+' annual poster shares the ticket press and prints only three totals',async t=>{
+    const drawn=[]
+    const text=mockBrowser(t,drawn)
+    const view=summarize(archive)
+    view.summary.special=71492
+    const cache=new Map()
+    for(const [texture,width,height,dark] of [
+      ['original',2904,3468,false],['washi',2800,5483,true],
+      ['linen',2160,3840,false],['kraft',3000,3000,true]
+    ]){
+      text.length=0
+      drawn.length=0
+      const canvas=await renderSouvenir({view,ja,width,height,texture,dark,cache})
+      assert.deepEqual([canvas.width,canvas.height],[width,height])
+      assert.deepEqual(drawn,view.catalog.map(f=>f.poster))
+      for(const mark of ['CINELOG','2026','SOUVENIR',ja?'映画鑑賞記録':'观影手记',ja?'鑑賞済':'已观影']){
+        assert.ok(text.includes(mark),mark)
+      }
+      const labels=ja?['作品数','鑑賞回数','映画館数']:['电影作品','观影场次','到访影院']
+      const values=[view.catalog.length,view.summary.count,view.summary.venues]
+      labels.forEach((l,i)=>assert.equal(text[text.indexOf(l)-1],String(values[i])))
+      assert.doesNotMatch(text.join(''),/特殊场次|特別上映|71492|IMAX|4DX/)
+    }
+    text.length=drawn.length=0
+    await renderSouvenir({view,ja,cache,pure:true,texture:'linen'})
+    assert.deepEqual(text,[])
+    assert.deepEqual(drawn,view.catalog.map(f=>f.poster))
+  })
+}

@@ -6,6 +6,11 @@ const print='800 128px Barlow, Impact, sans-serif'
 const slant='italic 400 180px Reel, Georgia, serif'
 const jp='700 150px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","MS PMincho",serif'
 const cn='700 150px "Songti SC","Noto Serif CJK SC","SimSun","Microsoft YaHei",serif'
+export const ticketFonts={print,slant,sans,cn,jp}
+export function japaneseFont(typeface){
+  return typeface==='kaku'?'700 150px TicketKaku,"Yu Gothic",sans-serif':
+    typeface==='mincho'?'600 150px TicketJP,"Yu Mincho",serif':jp
+}
 const formatNames={
   '特别场':'特別上映','其他制式':'その他','普通场':'通常上映',
   'IMAX 激光 GT':'IMAX レーザー GT','IMAX 激光':'IMAX レーザー',
@@ -49,15 +54,16 @@ async function artwork(path,explicit=false){
 
 // Tiny repeated paper fibres are laid below the ink. The photograph is drawn
 // separately at the poster's original proportion, without a texture overlay.
-function paperStock(c,paper,ink,random){
+export function paperStock(c,{paper,ink},random,texture,offset,stub=[tear,0,W-tear,H]){
+  const {width,height}=c.canvas
   c.fillStyle=paper
-  c.fillRect(0,0,W,H)
-  const light=c.createLinearGradient(W*.2,0,W,H)
+  c.fillRect(0,0,width,height)
+  const light=c.createLinearGradient(width*.2,0,width,height)
   light.addColorStop(0,'#fffdf22b')
   light.addColorStop(.5,'#ffffff06')
   light.addColorStop(1,'#673c1615')
   c.fillStyle=light
-  c.fillRect(0,0,W,H)
+  c.fillRect(0,0,width,height)
   const tile=document.createElement('canvas')
   tile.width=241
   tile.height=223
@@ -70,12 +76,13 @@ function paperStock(c,paper,ink,random){
   }
   t.putImageData(pixels,0,0)
   const pattern=c.createPattern(tile,'repeat')
-  if(pattern){c.fillStyle=pattern;c.fillRect(0,0,W,H)}
+  if(pattern){c.fillStyle=pattern;c.fillRect(0,0,width,height)}
   c.save()
   c.fillStyle=ink
   c.globalAlpha=.048
-  c.fillRect(tear,0,W-tear,H)
+  c.fillRect(...stub)
   c.restore()
+  if(['washi','linen','kraft'].includes(texture))textureLayer(c,texture,offset)
 }
 
 // Use the poster that actually printed for this visit, including alternate
@@ -124,21 +131,29 @@ const tints=[
   [352,'#f9dce4','#e8b6c6','#441d32'],
   [360,'#f8d8cf','#e4b6b1','#451d23']
 ]
-function posterTint(photo,kind){
-  if(!photo)return
+// A single stub samples its own poster. On annual prints each film
+// contributes the same number of pixels, independent of image resolution.
+export function ticketColors(kind,photos,base){
+  if(kind==='kraft')return {paper:'#d8af78',ink:'#382314'}
+  if(kind!=='washi'&&kind!=='linen')return base
+  const images=photos.filter(Boolean)
+  if(!images.length)return base
+  const collection=images.length>1
+  const w=collection?24:64,h=collection?34:90
+  const cols=Math.ceil(Math.sqrt(images.length))
   const sample=document.createElement('canvas')
-  sample.width=64;sample.height=90
+  sample.width=w*cols;sample.height=h*Math.ceil(images.length/cols)
   const ctx=sample.getContext('2d',{willReadFrequently:true})
-  if(!ctx)return
+  if(!ctx)return base
   try{
-    ctx.drawImage(photo,0,0,sample.width,sample.height)
+    images.forEach((im,i)=>ctx.drawImage(im,i%cols*w,Math.floor(i/cols)*h,w,h))
     const hue=posterHue(ctx.getImageData(0,0,sample.width,sample.height).data)
-    if(hue==null)return
+    if(hue==null)return base
     const [,washi,linen,ink]=tints.find(([limit])=>hue<limit)
     return {paper:kind==='washi'?washi:linen,ink}
   }catch{
     // A restricted canvas can still use the existing stock for this film.
-    return
+    return base
   }finally{
     sample.width=sample.height=0
   }
@@ -221,11 +236,11 @@ function textureLayer(c,kind,offset){
   c.save()
   c.translate(-(offset%tile.width),-((offset>>>12)%tile.height))
   c.fillStyle=pattern
-  c.fillRect(0,0,W+tile.width,H+tile.height)
+  c.fillRect(0,0,c.canvas.width+tile.width,c.canvas.height+tile.height)
   c.restore()
 }
 
-function pen(c,color){
+export function pen(c,color){
   function line(x,y,x2,y2,weight=3,opacity=1,dash=[]){
     c.save()
     c.strokeStyle=color
@@ -269,7 +284,7 @@ function star(c,x,y,size,rays=5){
   c.fill()
 }
 
-function reel(c,x,y,r,color){
+export function reel(c,x,y,r,color){
   c.save()
   c.translate(x,y);c.scale(r/50,r/50)
   c.fillStyle=c.strokeStyle=color
@@ -337,7 +352,7 @@ function titles(c,p,film,ja,x,width,japanese){
   if(subtitle)p.text(subtitle,japanese===jp?'500 58px '+sans:japanese,x,start+h*(lines.length*1.18-.18)+34,width,45,'left',2,.78)
 }
 
-function seal(c,ja,random){
+export function seal(c,ja,random,x=tear-215,y=858,size=292){
   const stamp=document.createElement('canvas')
   stamp.width=stamp.height=400
   const s=stamp.getContext('2d')
@@ -370,10 +385,10 @@ function seal(c,ja,random){
     s.fillRect(random()*360-180,random()*360-180,random()*4+.5,random()*3+.5)
   }
   c.save()
-  c.translate(tear-215,858)
+  c.translate(x,y)
   c.rotate(-Math.PI/11)
   c.globalAlpha=.85
-  c.drawImage(stamp,-146,-146,292,292)
+  c.drawImage(stamp,-size/2,-size/2,size,size)
   c.restore()
 }
 
@@ -391,6 +406,17 @@ function screening(p,show,ja,x,w){
   const names=tags.length ? tags.map(t=>ja&&Object.hasOwn(formatNames,t)?formatNames[t]:t)
     : [ja?'通常上映':'普通场']
   p.text(names.join('  ·  '),details,x,884,w-302,58,'left',1,.8)
+}
+
+export function barcode(c,random,x,y,w,h){
+  c.save()
+  c.globalAlpha=.93
+  for(let bar=x;bar<x+w-12;){
+    const n=2+Math.floor(random()*9)
+    c.fillRect(bar,y,n,h)
+    bar+=n+3+Math.floor(random()*6)
+  }
+  c.restore()
 }
 
 function stub(c,p,ja,show,serial,random){
@@ -417,20 +443,12 @@ function stub(c,p,ja,show,serial,random){
     const left=x+(i%cols+(cols-num)/2)*cellW
     p.text(seat,details,left,562+row*cellH,cellW-gap,cellH-gap,'center',3)
   })
-  c.save()
-  c.globalAlpha=.93
-  for(let bar=x;bar<x+w-12;){
-    const n=2+Math.floor(random()*9)
-    c.fillRect(bar,768,n,96)
-    bar+=n+3+Math.floor(random()*6)
-  }
-  c.restore()
+  barcode(c,random,x,768,w,96)
   p.text('C26 – '+serial,'bold 50px monospace',x,907,w,37,'center',5)
 }
 
-export async function renderMemento({film,show,serial,watch,ja=false,typeface='classic',texture='original',paper='#ffe1ab',ink='#312117'}){
-  const japanese=typeface==='kaku'?'700 150px TicketKaku,"Yu Gothic",sans-serif':
-    typeface==='mincho'?'600 150px TicketJP,"Yu Mincho",serif':jp
+export async function renderMemento({film,show,serial,watch,ja=false,typeface='classic',texture='original',paper:basePaper='#ffe1ab',ink:baseInk='#312117'}){
+  const japanese=japaneseFont(typeface)
   const picture=artwork(film.poster,film.poster===show.ticketPoster)
   if(document.fonts)await Promise.allSettled([
     document.fonts.load(print,'CINELOG 01'),document.fonts.load(slant,'2026'),
@@ -450,14 +468,8 @@ export async function renderMemento({film,show,serial,watch,ja=false,typeface='c
   let seed=2026
   for(const ch of film.id+serial)seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0
   const random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
-  const tinted=texture==='washi'||texture==='linen'
-  if(tinted){
-    const dye=posterTint(photo,texture)
-    if(dye){paper=dye.paper;ink=dye.ink}
-  }else if(texture==='kraft'){
-    paper='#d8af78'
-    ink='#382314'
-  }
+  const stock=ticketColors(texture,[photo],{paper:basePaper,ink:baseInk})
+  const {paper,ink}=stock
   const offset=seed
   const p=pen(c,ink)
   const posterW=photo?Math.min(840,Math.round(H*photo.naturalWidth/photo.naturalHeight)):724
@@ -467,8 +479,7 @@ export async function renderMemento({film,show,serial,watch,ja=false,typeface='c
   if(c.roundRect)c.roundRect(0,0,W,H,44)
   else c.rect(0,0,W,H)
   c.clip()
-  paperStock(c,paper,ink,random)
-  if(tinted||texture==='kraft')textureLayer(c,texture,offset)
+  paperStock(c,stock,random,texture,offset)
   if(photo&&H*photo.naturalWidth/photo.naturalHeight>840){
     const srcW=posterW*photo.naturalHeight/H
     c.drawImage(photo,(photo.naturalWidth-srcW)/2,0,srcW,photo.naturalHeight,0,0,posterW,H)

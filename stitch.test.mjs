@@ -2,10 +2,10 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {ticketBook} from './tickets.mjs'
-import {ticketFilename} from './ticket-pack.mjs?v=13'
+import {ticketFilename} from './ticket-pack.mjs?v=15'
 import {imprint} from './album.mjs'
 import {groupTickets} from './stitch.mjs'
-import {albumLayout,sheetSize,renderSheet} from './contact-sheet.mjs?v=13'
+import {albumLayout,sheetSize,renderSheet} from './contact-sheet.mjs?v=15'
 
 const films = [
   {id:'sky',zh:'云/与海?',ja:'雲と海'},
