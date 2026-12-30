@@ -16,6 +16,7 @@ export function albumLayout(count, columns=1, limit=limits[0], theme='classic', 
     throw new RangeError('Invalid sheet layout')
   const cols = Math.min(count,columns), rows = Math.ceil(count/cols)
   const classic = theme==='classic', plain = classic || theme==='simple'
+  const compact = portrait && theme==='simple'
   // A portrait page stays 3:4 even on the last, partially filled page and
   // when a device needs a smaller canvas. Fit the ticket stack inside it.
   const unit = Math.floor(Math.min(1000*limit.ticket/W,limit.edge/4,Math.sqrt(limit.pixels/12)))
@@ -28,8 +29,8 @@ export function albumLayout(count, columns=1, limit=limits[0], theme='classic', 
     const w = (lo+hi) >> 1
     const h = Math.max(1,Math.round(w*H/W))
     const units = n => Math.round(w*n/W)
-    const gap = Math.max(1,units(classic?56:plain?86:164))
-    const margin = classic?gap:Math.max(1,units(112))
+    const gap = Math.max(1,units(classic?56:compact?59:plain?86:164))
+    const margin = classic?gap:Math.max(1,units(compact?77:112))
     const left=plain?margin:units(336), right=plain?margin:units(204)
     const gutter=plain?gap:units(176)
     const head=plain?margin:units(cols===1?782:1164)
@@ -47,7 +48,7 @@ export function albumLayout(count, columns=1, limit=limits[0], theme='classic', 
     const left=best.left+dx
     // Keep the album lettering at its design scale. Centre short batches
     // between the cover and footer without leaving empty ticket slots.
-    const offset=theme==='simple' && count===4 ? Math.round(maxWidth*.044) : 0
+    const offset=compact && count===4 ? Math.round(maxWidth*.044) : 0
     const positions=Array.from({length:count},(_,i)=>({
       x:left+(i%2?offset:-offset),
       y:best.head+dy+i*(best.h+best.gap)

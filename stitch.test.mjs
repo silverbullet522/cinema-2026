@@ -248,6 +248,15 @@ test('portrait sheets keep four undistorted tickets and centre the final partial
   assert.throws(()=>albumLayout(5,1,undefined,'simple',true),RangeError)
 })
 
+test('simple portrait leaves room for shadows with tighter margins than the long strip',()=>{
+  const {positions,w,h,height,gap}=albumLayout(4,1,undefined,'simple',true)
+  const top=positions[0].y
+  assert.ok(top>=68 && top<=72 && gap>=51 && gap<=55)
+  assert.ok(Math.abs(height-positions[3].y-h-top)<=1)
+  assert.ok(positions[0].x<positions[1].x && w>2400)
+  assert.equal(albumLayout(4,1,undefined,'simple').gap,86)
+})
+
 test('batch export sorts before splitting and keeps the final partial image',()=>{
   const items=Array.from({length:39},(_,i)=>({serial:String(39-i).padStart(3,'0')}))
   const groups=groupTickets(items,6,'old')

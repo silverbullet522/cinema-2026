@@ -265,7 +265,7 @@ ${texturePicker(tr)}
    process.hidden=false;report(0,items.length)
    try{
     const [{renderSheet,sheetSize},{timeStamp,packSheets}]=await Promise.all([
-     import('./contact-sheet.mjs?v=18'),import('./ticket-pack.mjs?v=18')
+     import('./contact-sheet.mjs?v=19'),import('./ticket-pack.mjs?v=18')
     ])
     if(!current())return
     status.textContent=describe(sheetSize(items.length,columns,theme,portrait))
