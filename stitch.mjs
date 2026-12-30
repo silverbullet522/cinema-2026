@@ -242,7 +242,7 @@ export function createPicker({$, $$, tr, ico, box, modal, language, getBook}){
    process.hidden=false;report(0,items.length)
    try{
     const [{renderSheet,sheetSize},{timeStamp,packSheets}]=await Promise.all([
-     import('./contact-sheet.mjs?v=9'),import('./ticket-pack.mjs?v=9')
+     import('./contact-sheet.mjs?v=10'),import('./ticket-pack.mjs?v=10')
     ])
     if(!current())return
     status.textContent=describe(sheetSize(items.length,columns,theme))

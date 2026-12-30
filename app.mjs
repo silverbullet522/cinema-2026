@@ -1,5 +1,5 @@
-import {ticketBook,posterOptions} from './tickets.mjs?v=9'
-import {createPicker} from './stitch.mjs?v=9'
+import {ticketBook,posterOptions} from './tickets.mjs?v=10'
+import {createPicker} from './stitch.mjs?v=10'
 import {recap} from './recap.mjs?v=3'
 import {summarize,formats,minutes,seal,unseal} from './model.mjs?v=3'
 import {desktop,canEdit,latest,publish,openCloud,SyncError} from './sync.mjs?v=7'
@@ -175,7 +175,7 @@ function souvenir(){
  async function generate(id){
   if(!active(id))return
   try{
-   const [{validSize,renderSouvenir},{timeStamp}]=await Promise.all([import('./souvenir.mjs?v=9'),import('./ticket-pack.mjs?v=9')])
+   const [{validSize,renderSouvenir},{timeStamp}]=await Promise.all([import('./souvenir.mjs?v=9'),import('./ticket-pack.mjs?v=10')])
    if(!active(id))return
    const [width,height]=dims.map(d=>d.valueAsNumber)
    if(!validSize(width,height)){
@@ -432,8 +432,8 @@ async function keepsake(id){
  const current=()=>box.open&&target.isConnected
  let canvas
  try{
-  const {renderMemento}=await import('./memento.mjs?v=9')
-  const {timeStamp}=await import('./ticket-pack.mjs?v=9')
+  const {renderMemento}=await import('./memento.mjs?v=10')
+  const {timeStamp}=await import('./ticket-pack.mjs?v=10')
   if(!current())return
   canvas=await renderMemento({...entry,ja})
   if(!current())return
@@ -446,7 +446,7 @@ async function keepsake(id){
   target.setAttribute('aria-busy','false')
   $('.receive').innerHTML=`<a class="primary" href="${src}" download="${timeStamp()}.png">${ico('save',17)}${tr('保存票根','チケットを保存')}</a><small>PNG · ${canvas.width} × ${canvas.height}</small>`
   $('.receive a').onclick=e=>{e.currentTarget.download=timeStamp()+'.png'}
-  if(canvas.dataset.posterFallback==='true')$('.print-bottom p').textContent=tr('海报未载入，使用胶卷图案。','ポスターの代わりにフィルム柄を使用しています。')
+  if(canvas.dataset.posterFallback==='true')$('.print-bottom p').textContent=tr('海报未载入，使用本场编号。','ポスターの代わりに鑑賞番号を表示しています。')
   if(canvas.dataset.posterFallback==='main')$('.print-bottom p').textContent=tr('本场海报未载入，已使用主海报。','この回のポスターを読み込めないため、メイン画像を使用しました。')
  }catch{
   if(current()){
@@ -506,7 +506,7 @@ async function printCollection(){
   pane.querySelector('[role=status]').textContent=tr('正在印制','印刷中')+'   '+done+' / '+total
  }
  try{
-  const {packTickets,timeStamp}=await import('./ticket-pack.mjs?v=9')
+  const {packTickets,timeStamp}=await import('./ticket-pack.mjs?v=10')
   const zip=await packTickets({entries,ja,progress,signal:signal.signal})
   if(!box.open||!pane.isConnected)return
   const src=URL.createObjectURL(zip)

@@ -2,16 +2,15 @@
 // The stripes are decorative, not a scannable cinema ticket.
 const W=2680, H=1024, tear=2240
 const sans='"Hiragino Sans","Yu Gothic UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif'
-const print='800 128px Barlow, Impact, sans-serif'
-const slant='italic 400 180px Reel, Georgia, serif'
-const jp='400 150px TicketJP,"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif'
-const cn='900 150px TicketSC,"Songti SC","Noto Serif CJK SC","SimSun","Microsoft YaHei",serif'
+const print='500 134px TicketMono,"Courier New",monospace'
+const jp='600 150px TicketJP,"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif'
+const cn='600 150px TicketSC,"Songti SC","Noto Serif CJK SC","SimSun",serif'
 const formatNames={
   '特别场':'特別上映','其他制式':'その他','普通场':'通常上映',
   'IMAX 激光 GT':'IMAX レーザー GT','IMAX 激光':'IMAX レーザー',
   '中英字幕':'中国語・英語字幕','4K 修复':'4K リマスター'
 }
-const details='800 116px Barlow,'+sans
+const details='500 116px TicketMono,'+sans
 
 async function loadPhoto(src,timeout,external=false){
   const image=new Image()
@@ -47,34 +46,84 @@ async function artwork(path,explicit=false){
   return photo
 }
 
-// Tiny repeated paper fibres are laid below the ink. The photograph is drawn
-// separately at the poster's original proportion, without a texture overlay.
-function paperStock(c,paper,random){
-  c.fillStyle=paper
-  c.fillRect(0,0,W,H)
-  const light=c.createLinearGradient(W*.2,0,W,H)
-  light.addColorStop(0,'#fffdf22b')
-  light.addColorStop(.5,'#ffffff06')
-  light.addColorStop(1,'#673c1615')
-  c.fillStyle=light
-  c.fillRect(0,0,W,H)
-  const tile=document.createElement('canvas')
-  tile.width=241
-  tile.height=223
-  const t=tile.getContext('2d')
-  const pixels=t.createImageData(tile.width,tile.height)
-  for(let i=0;i<pixels.data.length;i+=4){
-    const v=random()<.49?0:255
-    pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=v
-    pixels.data[i+3]=Math.floor(random()*20)
+// One reusable, seamless sheet of uncoated stock. Vary the origin on each
+// print. Thin strands and grain cross the ink as well as the unprinted paper.
+let paperTile
+function stockTile(){
+  if(paperTile)return paperTile
+  let seed=53071
+  function rand(){
+    seed=(Math.imul(1664525,seed)+1013904223)>>>0
+    return seed/4294967296
   }
-  t.putImageData(pixels,0,0)
-  const pattern=c.createPattern(tile,'repeat')
-  if(pattern){c.fillStyle=pattern;c.fillRect(0,0,W,H)}
+  const side=768
+  const tile=document.createElement('canvas')
+  tile.width=tile.height=side
+  const c=tile.getContext('2d')
+  const pixels=c.createImageData(side,side)
+  function field(nx,ny){
+    const a=Float32Array.from({length:nx*ny},()=>rand()-.5)
+    return (x,y)=>{
+      const px=x*nx/side,py=y*ny/side
+      const i=Math.floor(px),j=Math.floor(py),f=px-i,t=py-j
+      const row=j*nx,next=(j+1)%ny*nx,k=(i+1)%nx
+      return (a[row+i]*(1-f)+a[row+k]*f)*(1-t)+(a[next+i]*(1-f)+a[next+k]*f)*t
+    }
+  }
+  const cloud=field(7,6),pulp=field(43,62),grain=field(147,284)
+  for(let y=0,i=0;y<side;y++){
+    for(let x=0;x<side;x++,i+=4){
+      const v=cloud(x,y)*17+pulp(x,y)*19+grain(x,y)*34+(rand()+rand()-1)*28
+      const light=v>0
+      pixels.data[i]=light?255:71
+      pixels.data[i+1]=light?255:48
+      pixels.data[i+2]=light?248:23
+      pixels.data[i+3]=Math.min(62,Math.round(Math.abs(v)*2.25))
+    }
+  }
+  c.putImageData(pixels,0,0)
+  c.lineCap='round'
+  for(let i=0;i<5800;i++){
+    const x=rand()*side,y=rand()*side
+    const theta=(rand()-.5)*(rand()<.65?1.05:Math.PI)
+    const len=3+Math.pow(rand(),3)*40
+    const dx=len*Math.cos(theta),dy=len*Math.sin(theta)
+    c.strokeStyle=rand()>.53?'#ffffff':'#71523a'
+    c.globalAlpha=.038+rand()*.125
+    c.lineWidth=.45+rand()*1.7
+    c.beginPath();c.moveTo(x,y)
+    c.quadraticCurveTo(x+dx/2,y+dy/2+rand()*7-3.5,x+dx,y+dy)
+    c.stroke()
+  }
+  paperTile=tile
+  return tile
+}
+
+function finishPaper(c,random,posterW){
   c.save()
-  c.globalAlpha=.47
-  c.fillStyle='#fffaf3'
-  c.fillRect(0,0,tear,H)
+  const tile=stockTile()
+  const dx=-Math.floor(random()*tile.width),dy=-Math.floor(random()*tile.height)
+  const pattern=c.createPattern(tile,'repeat')
+  if(pattern){
+    c.translate(dx,dy)
+    c.fillStyle=pattern
+    c.globalAlpha=.36
+    c.fillRect(-dx,-dy,posterW,H)
+    c.globalAlpha=.82
+    c.fillRect(posterW-dx,-dy,W-posterW,H)
+    c.translate(-dx,-dy)
+  }
+  c.globalAlpha=1
+  const fold=c.createLinearGradient(tear-24,0,tear+24,0)
+  fold.addColorStop(0,'#79583f00')
+  fold.addColorStop(.41,'#63442a18')
+  fold.addColorStop(.6,'#ffffff55')
+  fold.addColorStop(1,'#ffffff00')
+  c.fillStyle=fold
+  c.fillRect(tear-24,0,48,H)
+  c.fillStyle='#59463217'
+  c.fillRect(posterW,0,W-posterW,3)
+  c.fillRect(posterW,H-3,W-posterW,3)
   c.restore()
 }
 
@@ -110,37 +159,6 @@ function pen(c,color){
     return tw*scale
   }
   return {line,text}
-}
-
-function star(c,x,y,size,rays=5){
-  c.beginPath()
-  for(let i=0;i<rays*2;i++){
-    const angle=i*Math.PI/rays-Math.PI/2
-    const r=i%2?size*.42:size
-    c.lineTo(x+r*Math.cos(angle),y+r*Math.sin(angle))
-  }
-  c.closePath()
-  c.fill()
-}
-
-function reel(c,x,y,r,color){
-  c.save()
-  c.translate(x,y);c.scale(r/50,r/50)
-  c.fillStyle=c.strokeStyle=color
-  c.lineWidth=6;c.lineCap='round'
-  const loops=(x,y,r)=>{c.moveTo(x+r,y);c.arc(x,y,r,0,Math.PI*2)}
-  c.beginPath()
-  loops(0,0,49)
-  loops(0,0,5)
-  for(let i=0;i<5;i++) {
-    const a=i*2*Math.PI/5-.3
-    loops(28*Math.cos(a),28*Math.sin(a),12)
-  }
-  c.fill('evenodd')
-  c.beginPath();c.moveTo(0,46)
-  c.bezierCurveTo(37,46,40,38,64,45)
-  c.stroke()
-  c.restore()
 }
 
 // A single scale across all lines keeps Latin letters, kana and kanji in
@@ -183,7 +201,7 @@ function titles(c,p,film,ja,x,w,ink){
   c.save()
   c.fillStyle=ink
   c.font=font
-  c.letterSpacing=(primary.length<=5?8:0)+'px'
+  c.letterSpacing=(primary.length<=5?12:4)+'px'
   c.textBaseline='alphabetic'
   const metrics=lines.map(line=>c.measureText(line))
   const ascent=Math.max(...metrics.map(m=>m.actualBoundingBoxAscent||120))
@@ -192,134 +210,90 @@ function titles(c,p,film,ja,x,w,ink){
   const widest=Math.max(...metrics.map((m,i)=>lefts[i]+m.actualBoundingBoxRight||m.width))
   const lineH=ascent+descent+37
   const block=lineH*lines.length-37
-  const k=Math.min(w/widest,maxH/block,1.55)
+  const k=Math.min(w/widest,maxH/block,1.4)
   const y=444-(block*k+extra)/2
   c.translate(x,y)
   c.scale(k,k)
   lines.forEach((line,i)=>c.fillText(line,lefts[i],ascent+i*lineH))
   c.restore()
-  if(subtitle)p.text(subtitle,jp,x,y+block*k+42,w,61,'left',2,.74)
+  if(subtitle)p.text(subtitle,jp,x,y+block*k+42,w,57,'left',2,.86)
 }
 
-function dateAndTime(c,p,show,ja,x,w,dye){
+function dateAndTime(p,show,ja,x,w){
   const {date,start,end}=show
   const day=new Date(date+'T00:00:00Z').getUTCDay()
   const weekday=ja?'日月火水木金土'[day]:'周'+'日一二三四五六'[day]
-  const hours=end?start+' – '+(end<=start?(ja?'翌日 ':'次日 '):'')+end:start+(ja?'  開映':'  开场')
+  const hours=end?start+'–'+(end<=start?(ja?'翌日 ':'次日 '):'')+end:start+(ja?'  開映':'  开场')
+  const used=p.text(date.replaceAll('-','.'),print,x,84,w*.374,63,'left',2)
+  p.text('('+weekday+')',details,x+used+24,92,w*.104,48,'left',1,.9)
+  p.text(hours,details,x+w*.572,84,w*.428,63,'right',3)
+  p.line(x,211,x+w,211,3,.83)
+}
+
+function screening(c,p,show,ja,x,w,film,watch,dye){
+  p.line(x,682,x+w,682,3,.83)
+  p.text(show.venue,'600 102px '+sans,x,751,w,67,'left',3)
+  const tags=show.tags.length?show.tags.map(t=>ja&&Object.hasOwn(formatNames,t)?formatNames[t]:t):[ja?'通常上映':'普通场']
+  const special=pen(c,dye)
+  const repeat=film.count>1
+  special.text(tags.join('  /  '),details,x,885,w*(repeat ? .74 : 1),52,'left',2)
+  if(repeat)p.text(ja?watch+'回目 / 全'+film.count+'回':'第 '+watch+' / '+film.count+' 次',details,x+.77*w,889,.23*w,44,'right')
+}
+
+function stub(c,p,ja,show,serial,random,dye,ink){
+  const x=tear+56,w=W-tear-112
+  const label='500 72px '+sans
   const accent=pen(c,dye)
-  const used=accent.text(date.replaceAll('-','.'),print,x,68,w*.433,94,'left',3)
-  const tagW=ja?78:124
-  c.save()
-  c.fillStyle=dye
-  c.beginPath()
-  c.roundRect(x+used+32,78,tagW,74,13)
-  c.fill()
-  c.restore()
-  pen(c,'#fffaf1').text(weekday,'700 68px '+sans,x+used+32,94,tagW,42,'center',2)
-  p.text(hours,details,x+w*.56,74,w*.44,82,'right',3)
-  p.line(x,213,x+w,213,4,.85)
-}
-
-function badges(c,ja,show,film,watch,x,w,ink,dye){
-  const values=show.tags.length?show.tags.map(t=>ja&&Object.hasOwn(formatNames,t)?formatNames[t]:t):[ja?'通常上映':'普通场']
-  if(film.count>1)values.push(ja?watch+'回目 / 全'+film.count+'回':'第 '+watch+' / '+film.count+' 次')
-  c.save()
-  c.font=details
-  const widths=values.map(t=>Math.max(121,c.measureText(t).width*.48+57))
-  const total=widths.reduce((n,b)=>n+b+18,-18)
-  c.translate(x,905)
-  const k=Math.min(1,w/total)
-  c.scale(k,k)
-  let left=0
-  values.forEach((name,i)=>{
-    const solid=i===0&&show.tags.length>0
-    const width=widths[i]
-    c.beginPath()
-    c.roundRect(left,-46,width,92,12)
-    c.lineWidth=3
-    c.fillStyle=dye
-    c.strokeStyle=ink
-    if(solid)c.fill()
-    else c.stroke()
-    pen(c,solid?'#fffaf1':ink).text(name,details,left+20,-24,width-40,48,'center',1)
-    left+=width+18
-  })
-  c.restore()
-}
-
-// A dry-ink impression of the screening's sequence number in this year.
-function impression(c,serial,dye,random){
-  const stamp=document.createElement('canvas')
-  stamp.width=stamp.height=360
-  const s=stamp.getContext('2d')
-  const p=pen(s,dye)
-  s.translate(180,180)
-  s.strokeStyle=s.fillStyle=dye
-  for(const [r,weight] of [[166,8],[151,3]]){
-    s.beginPath();s.lineWidth=weight;s.arc(0,0,r,0,Math.PI*2);s.stroke()
-  }
-  p.text('No.',slant,-68,-116,136,48,'center')
-  p.text(serial,print,-130,-47,260,104,'center',7)
-  for(const side of [-1,1])p.line(66*side,-88,91*side,-88,4)
-  star(s,0,100,22)
-  star(s,-54,92,13)
-  star(s,54,92,13)
-  s.globalCompositeOperation='destination-out'
-  for(let i=0;i<3000;i++){
-    s.globalAlpha=random()*.88
-    s.fillRect(random()*340-170,random()*340-170,random()*4+.5,random()*3+.5)
-  }
-  c.save()
-  c.translate(tear-205,829)
-  c.rotate(-.18)
-  c.globalAlpha=.87
-  c.drawImage(stamp,-134,-134,268,268)
-  c.restore()
-}
-
-function stub(c,ja,show,random,dye){
-  const x=tear+54,w=W-tear-108
-  const ivory='#fffbef',p=pen(c,ivory)
-  const label='700 60px '+sans
-  c.save()
-  c.fillStyle=dye
-  c.globalAlpha=.97
-  c.fillRect(tear,0,W-tear,H)
-  c.restore()
-  p.text(ja?'スクリーン':'影厅',label,x,84,w,44,'center',8)
+  p.text(ja?'スクリーン':'影厅',label,x,89,w,42,'center',9,.84)
   const screen=show.screen||'—'
   const floor=/^(.+?)(（[^）]+）)$/.exec(screen)
   if(floor){
-    p.text(floor[1],details,x,186,w,72,'center',2)
-    p.text(floor[2],details,x,282,w,44,'center')
-  }else p.text(screen,details,x,179,w,158,'center',2)
-  p.line(x,394,x+w,394,3,.61)
+    p.text(floor[1],details,x,196,w,59,'center',2)
+    p.text(floor[2],details,x,274,w,38,'center')
+  }else p.text(screen,details,x,183,w,141,'center',2)
+  p.line(x,386,x+w,386,2,.48)
   const seats=show.seats.length?show.seats:['—']
-  p.text(ja?'座席':'座位',label,x,451,w,44,'center',8)
+  p.text(ja?'座席':'座位',label,x,445,w,42,'center',9,.84)
   const cols=seats.length<3?1:Math.ceil(Math.sqrt(seats.length))
   const rows=Math.ceil(seats.length/cols)
-  const gap=Math.min(20,68/rows),cellW=(w+gap)/cols,cellH=(188+gap)/rows
+  const gap=Math.min(19,68/rows),cellW=(w+gap)/cols,cellH=(175+gap)/rows
   seats.forEach((seat,i)=>{
     const row=Math.floor(i/cols),num=Math.min(cols,seats.length-row*cols)
     const left=x+(i%cols+(cols-num)/2)*cellW
-    p.text(seat,details,left,539+row*cellH,cellW-gap,cellH-gap,'center',2)
+    accent.text(seat,details,left,535+row*cellH,cellW-gap,cellH-gap,'center',2)
   })
-  p.line(x,770,x+w,770,3,.62)
   c.save()
-  c.fillStyle=ivory
-  c.globalAlpha=.95
-  for(let bar=x;bar<x+w-9;){
-    const n=2+Math.floor(random()*9)
-    c.fillRect(bar,833,n,111)
-    bar+=n+3+Math.floor(random()*6)
+  c.fillStyle=ink
+  c.globalAlpha=.86
+  for(let bar=x;bar<x+w-7;){
+    const n=2+Math.floor(random()*8)
+    c.fillRect(bar,774,n,83)
+    bar+=n+2+Math.floor(random()*6)
+  }
+  c.restore()
+  p.text('No. '+serial,print,x,905,w,39,'center',8,.92)
+}
+
+function perforate(c,p){
+  // Real cut-outs and a fine crease along the detachable edge.
+  p.line(tear,54,tear,H-54,2.5,.44,[13,11])
+  c.save()
+  c.globalCompositeOperation='destination-out'
+  c.fillStyle='#000'
+  for(const cy of [0,H]){
+    c.beginPath();c.arc(tear,cy,34,0,Math.PI*2);c.fill()
+  }
+  for(let y=51;y<H-40;y+=24)c.fillRect(tear-2.4,y,4.8,10)
+  for(let y=14;y<H-9;y+=14){
+    c.beginPath();c.arc(W,y,4.7,0,Math.PI*2);c.fill()
   }
   c.restore()
 }
 
-export async function renderMemento({film,show,serial,watch,ja=false,paper='#ffe1ab',ink='#312117',dye='#8d3a20'}){
+export async function renderMemento({film,show,serial,watch,ja=false,paper='#f4eddd',ink='#282621',dye='#84392b'}){
   const picture=artwork(film.poster,film.poster===show.ticketPoster)
   if(document.fonts)await Promise.allSettled([
-    document.fonts.load(print,'0123456789'),document.fonts.load(slant,'No.'),
+    document.fonts.load(print,'No. 0123456789'),
     document.fonts.load(jp,film.ja),...(!ja&&film.zh?[document.fonts.load(cn,film.zh)]:[])
   ])
   let photo=await picture
@@ -341,10 +315,19 @@ export async function renderMemento({film,show,serial,watch,ja=false,paper='#ffe
   const x=posterW+86,w=tear-x-86
   c.save()
   c.beginPath()
-  if(c.roundRect)c.roundRect(0,0,W,H,44)
+  if(c.roundRect)c.roundRect(0,0,W,H,9)
   else c.rect(0,0,W,H)
   c.clip()
-  paperStock(c,paper,random)
+  c.fillStyle=paper
+  c.fillRect(0,0,W,H)
+  c.fillStyle='#7862440a'
+  c.fillRect(tear,0,W-tear,H)
+  const light=c.createLinearGradient(0,0,W,H)
+  light.addColorStop(0,'#fffdf52b')
+  light.addColorStop(.62,'#fff9ec08')
+  light.addColorStop(1,'#794b200e')
+  c.fillStyle=light
+  c.fillRect(0,0,W,H)
   if(photo&&H*photo.naturalWidth/photo.naturalHeight>840){
     const srcW=posterW*photo.naturalHeight/H
     c.drawImage(photo,(photo.naturalWidth-srcW)/2,0,srcW,photo.naturalHeight,0,0,posterW,H)
@@ -352,24 +335,14 @@ export async function renderMemento({film,show,serial,watch,ja=false,paper='#ffe
   else{
     c.fillStyle=ink
     c.fillRect(0,0,posterW,H)
-    reel(c,posterW*.49,H*.38,124,paper)
-    pen(c,paper).text(serial,slant,80,598,posterW-160,124,'center')
+    pen(c,paper).text(serial,print,80,431,posterW-160,162,'center')
   }
-  dateAndTime(c,p,show,ja,x,w,dye)
+  dateAndTime(p,show,ja,x,w)
   titles(c,p,film,ja,x,w,ink)
-  p.line(x,682,x+w-268,682,3,.72)
-  p.text(show.venue,'700 104px '+sans,x,746,w-251,68)
-  badges(c,ja,show,film,watch,x,w-251,ink,dye)
-  impression(c,serial,dye,random)
-  stub(c,ja,show,random,dye)
-  p.line(tear-11,68,tear-11,H-68,4,.55,[14,14])
+  screening(c,p,show,ja,x,w,film,watch,dye)
+  stub(c,p,ja,show,serial,random,dye,ink)
+  finishPaper(c,random,posterW)
   c.restore()
-  // Real transparency lets the cuts show any background behind the PNG.
-  c.globalCompositeOperation='destination-out'
-  c.fillStyle='#000'
-  for(const [cx,cy,r] of [[tear,0,47],[tear,H,47],[0,H/2,30],[W,H/2,30]]){
-    c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);c.fill()
-  }
-  c.globalCompositeOperation='source-over'
+  perforate(c,p)
   return canvas
 }

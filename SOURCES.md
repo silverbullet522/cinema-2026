@@ -70,10 +70,11 @@ Create an original panoramic Japanese animated movie background illustration for
 
 [雨夜影院](img/marquee.png) 由内置图像生成工具创作。五枚印章以原创 SVG 绘制，票面条纹仅作装饰。单片纪念票复用片单中的日版海报。
 
-纪念票片名采用 Google Fonts 提供的 WOFF2 字体子集，包含片单中的文字、英文字母、数字和常用标点。
+纪念票采用 Google Fonts 提供的 WOFF2 字体子集，涵盖片单中的中日文片名、英文字母、数字和常用标点。
 
-- 日文片名使用 [Dela Gothic One 400](https://fonts.google.com/specimen/Dela+Gothic+One)，见 [SIL OFL 1.1 许可证](fonts/delagothicone-OFL.txt)。
-- 中文片名使用 [Noto Serif SC 900](https://fonts.google.com/noto/specimen/Noto+Serif+SC)，见 [SIL OFL 1.1 许可证](fonts/notoserifsc-OFL.txt)。
+- 日文片名使用 [Shippori Mincho B1 600](https://fonts.google.com/specimen/Shippori+Mincho+B1)，见 [SIL OFL 1.1 许可证](fonts/shipporiminchob1-OFL.txt)。
+- 中文片名使用 [Noto Serif SC 600](https://fonts.google.com/noto/specimen/Noto+Serif+SC)，见 [SIL OFL 1.1 许可证](fonts/notoserifsc-OFL.txt)。
+- 票面等宽文字使用 [IBM Plex Mono 500](https://fonts.google.com/specimen/IBM+Plex+Mono)，见 [SIL OFL 1.1 许可证](fonts/ibmplexmono-OFL.txt)。
 
 ### 雨夜影院生成提示词
 

@@ -1,5 +1,6 @@
-@font-face{font-family:TicketJP;src:url(fonts/ticket-jp.woff2);font-weight:400;font-display:swap}
-@font-face{font-family:TicketSC;src:url(fonts/ticket-sc.woff2);font-weight:900;font-display:swap}
+@font-face{font-family:TicketJP;src:url(fonts/ticket-jp.woff2?v=10);font-weight:600;font-display:swap}
+@font-face{font-family:TicketSC;src:url(fonts/ticket-sc.woff2?v=10);font-weight:600;font-display:swap}
+@font-face{font-family:TicketMono;src:url(fonts/ticket-mono.woff2?v=10);font-weight:500;font-display:swap}
 /* Ticket hall */
 #lobby{position:relative;isolation:isolate;background:#071423;overflow:hidden}
 #lobby:before,#lobby:after{content:"";position:absolute;inset:0;z-index:-1}
@@ -46,31 +47,31 @@
 .spreads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,1.8vw,32px)}
 .admission{container-type:inline-size;filter:drop-shadow(0 6px 12px #0003);transition:transform .28s}
 .pass,.counterfoil{position:relative;isolation:isolate;color:var(--print);background:linear-gradient(110deg,#fff2,transparent 40%,#3e241909),var(--stock);overflow:hidden;--faint:color-mix(in srgb,var(--print) 24%,transparent);--fog:color-mix(in srgb,var(--print) 70%,transparent)}
-.pass:before,.counterfoil:before{content:'';inset:0;position:absolute;z-index:-1;pointer-events:none;opacity:.15;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 168 168' width='168' height='168' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23p)' opacity='.92' d='M0 0h168v168H0z'/%3E%3C/svg%3E")}
-.pass{--end:18%;--inset:3.15cqw;display:grid;grid-template-columns:28% minmax(0,1fr) var(--end);grid-template-rows:1fr auto;grid-template-areas:"poster title stub" "poster actions stub";height:100%;min-height:40cqw;border-radius:12px;mask:radial-gradient(circle 11px at calc(100% - var(--end)) 0,transparent 95%,black 105%) top/100% 51% no-repeat,radial-gradient(circle 11px at calc(100% - var(--end)) 100%,transparent 95%,black 105%) bottom/100% 51% no-repeat}
+.pass:before,.counterfoil:before{content:'';inset:0;position:absolute;z-index:-1;pointer-events:none;opacity:.25;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 168 168' width='168' height='168' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.44 .64' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23p)' opacity='.92' d='M0 0h168v168H0z'/%3E%3C/svg%3E")}
+.pass{--end:18%;--inset:3.15cqw;display:grid;grid-template-columns:28% minmax(0,1fr) var(--end);grid-template-rows:1fr auto;grid-template-areas:"poster title stub" "poster actions stub";height:100%;min-height:40cqw;border-radius:4px;mask:radial-gradient(circle 11px at calc(100% - var(--end)) 0,transparent 95%,black 105%) top/100% 51% no-repeat,radial-gradient(circle 11px at calc(100% - var(--end)) 100%,transparent 95%,black 105%) bottom/100% 51% no-repeat}
 .pass :focus-visible,.counterfoil :focus-visible{outline:2px solid var(--dye);outline-offset:-2px;border-radius:4px}
 .stub-art{grid-area:poster;position:relative;height:100%;overflow:hidden;background:var(--print)}
 .stub-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .52s}
 .stub-copy{grid-area:title;padding:2.4cqw var(--inset) 0;display:flex;flex-direction:column;min-width:0;align-items:stretch;justify-content:space-between;gap:1.1cqw}
 .stub-time,.showtime,.stub-venue,.stub-tags,.stub-tags>*,.stub-foot,.keep,.stub-actions,.stub-end,.stub-seat,.stub-code,.cf-date,.cf-row{display:flex;align-items:center}
 .stub-time{gap:1.4cqw;border-bottom:1px solid var(--faint);padding-bottom:1.65cqw}
-.stub-time>time{font:800 clamp(22px,4.5cqw,38px)/1 Barlow,sans-serif;letter-spacing:.02em}
+.stub-time>time{font:500 clamp(16px,3.55cqw,30px)/1 TicketMono,monospace;letter-spacing:.02em}
 .stub-time>span:first-of-type{font-size:clamp(11px,2cqw,16px);font-weight:600}
-.showtime{margin-left:auto;gap:6px;line-height:1;font:800 clamp(18px,3.55cqw,30px)/1 Barlow,sans-serif;letter-spacing:.012em;white-space:nowrap}
+.showtime{margin-left:auto;gap:6px;line-height:1;font:500 clamp(13px,2.65cqw,22px)/1 TicketMono,monospace;letter-spacing:.012em;white-space:nowrap}
 .showtime span{font-weight:400;font-size:.78em;color:var(--fog)}
 .showtime small{font:500 12px/1.3 system-ui,sans-serif}
 .stub-title{display:block;text-align:left;margin:0;overflow-wrap:anywhere;line-height:1.35}
 .stub-title strong,.stub-title>span{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-.stub-title strong{font:900 clamp(18px,3.53cqw,30px)/1.35 TicketSC,"Songti SC",serif;letter-spacing:.005em;text-wrap:pretty}
-html:lang(ja) .stub-title strong,html:lang(ja) .print-panel h2{font-family:TicketJP,"Yu Gothic",sans-serif;font-weight:400;line-height:1.4;line-break:strict}
-.print-panel h2{font-family:TicketSC,serif;font-weight:900;overflow-wrap:anywhere}
+.stub-title strong{font:600 clamp(18px,3.53cqw,30px)/1.35 TicketSC,"Songti SC",serif;letter-spacing:.005em;text-wrap:pretty}
+html:lang(ja) .stub-title strong,html:lang(ja) .print-panel h2{font-family:TicketJP,"Yu Mincho",serif;font-weight:600;line-height:1.4;text-wrap:balance;line-break:strict}
+.print-panel h2{font-family:TicketSC,serif;font-weight:600;overflow-wrap:anywhere}
 .stub-title>span{font-size:clamp(12px,2.05cqw,16px);margin-top:4px;color:var(--fog);-webkit-line-clamp:1}
 .stub-venue{gap:5px;font-size:clamp(12px,2.14cqw,17px);line-height:1.4;flex-wrap:wrap;overflow-wrap:anywhere}
 .stub-venue i{display:block;border-radius:50%;width:3px;height:3px;background:var(--fog);margin:0 2px}
 .stub-venue svg{margin-left:-1px}
 .stub-tags{gap:5px;flex-wrap:wrap}
-.stub-tags>*{font-size:clamp(11px,1.85cqw,14px);font-weight:600;line-height:1.35;border:1px solid var(--faint);padding:.16em .5em;border-radius:4px;gap:4px;overflow-wrap:anywhere}
-.stub-tags b{background:var(--print);color:var(--stock);border-color:var(--print)}
+.stub-tags>*{font-size:clamp(11px,1.85cqw,14px);font-weight:600;line-height:1.35;border:1px solid var(--faint);padding:.16em .5em;border-radius:1px;gap:4px;overflow-wrap:anywhere}
+.stub-tags b{color:var(--dye);border-color:var(--dye)}
 .stub-foot{grid-area:actions;justify-content:space-between;gap:6px;margin:1.9cqw var(--inset) .6cqw;min-height:36px;border-top:1px solid var(--faint)}
 .stub-actions{gap:4px;margin-right:-6px}
 .stub-foot button{color:var(--fog)}
@@ -86,7 +87,7 @@ html:lang(ja) .stub-title strong,html:lang(ja) .print-panel h2{font-family:Ticke
 .admission:nth-child(even) .seal-print{transform:rotate(10deg)}
 .stub-seat,.stub-code{flex-direction:column;gap:.7cqw;width:100%}
 .stub-seat small,.stub-code span{font:700 clamp(9px,1.42cqw,12px)/1.2 Arial,sans-serif;letter-spacing:.18em;color:var(--fog)}
-.stub-seat b{font:800 clamp(24px,4.8cqw,44px)/1.05 Barlow,sans-serif;overflow-wrap:anywhere;text-align:center}
+.stub-seat b{font:500 clamp(19px,4.4cqw,39px)/1.05 TicketMono,monospace;color:var(--dye);overflow-wrap:anywhere;text-align:center}
 .stub-seat b,.cf-row b{max-width:100%}
 .stub-seat b span,.cf-row b span{display:inline-block;max-width:100%;overflow-wrap:anywhere}
 .stub-seat .many{font-size:clamp(16px,2.85cqw,23px)}
@@ -221,13 +222,13 @@ dialog.collectible{width:min(94%,970px);background:linear-gradient(130deg,#24283
  .imprints strong{font-size:13px}
 }
 @container (max-width:495px){
- .pass{--inset:3.8cqw;min-height:0;grid-template-columns:34% minmax(0,1fr);grid-template-areas:"poster title" "stub actions";grid-template-rows:auto auto;mask:none;border-radius:10px;align-items:stretch}
+ .pass{--inset:3.8cqw;min-height:0;grid-template-columns:34% minmax(0,1fr);grid-template-areas:"poster title" "stub actions";grid-template-rows:auto auto;mask:none;border-radius:4px;align-items:stretch}
  .stub-art{min-height:49cqw}
  .stub-copy{padding:3.7cqw var(--inset);gap:2.45cqw}
  .stub-time{padding-bottom:2.15cqw;gap:1.5cqw}
- .stub-time>time{font-size:clamp(20px,6cqw,26px)}
+ .stub-time>time{font-size:clamp(15px,4.5cqw,22px)}
  .stub-time>span:first-of-type{font-size:11px}
- .showtime{font-size:clamp(16px,5cqw,22px);gap:1cqw}
+ .showtime{font-size:clamp(11px,3.4cqw,17px);gap:.5cqw}
  .showtime small{font-size:10px}
  .stub-title strong{font-size:clamp(17px,4.8cqw,22px)}
  .stub-title>span{font-size:11px}
@@ -263,8 +264,8 @@ dialog.collectible{width:min(94%,970px);background:linear-gradient(130deg,#24283
  .pass .stub-foot{gap:3cqw}
  .stub-foot .icon{width:10cqw}
  .stub-copy{gap:7px}
- .stub-time>time{font-size:18px}
- .showtime{font-size:15px}
+ .stub-time>time{font-size:14px}
+ .showtime{font-size:11px}
  .stub-title strong{font-size:16px}
 }
 @media(max-width:370px){

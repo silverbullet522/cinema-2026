@@ -1,4 +1,4 @@
-import {renderMemento} from './memento.mjs?v=9'
+import {renderMemento} from './memento.mjs?v=10'
 import {bindAlbum, mountTicket, loadType} from './album.mjs?v=9'
 
 const W = 2680, H = 1024
